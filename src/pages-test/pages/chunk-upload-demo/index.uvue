@@ -1,0 +1,139 @@
+<script setup lang="ts">
+defineUniPage({
+  title: '大文件上传',
+})
+
+import { configToSchema } from '@/utils/formConfig'
+import { useForm } from '@/composables/useForm'
+
+const formModel = reactive({
+  attachments: [] as Record<string, any>[],
+  images: null as Record<string, any> | null,
+})
+
+const uploadConfig = computed(() => [
+  {
+    prop: 'attachments',
+    label: '大文件附件',
+    compType: 'chunk-upload',
+    required: true,
+    limit: 5,
+    accept: 'all',
+    maxSize: 500,
+    multiple: true,
+    chunkSize: 2 * 1024 * 1024,
+    maxRetry: 3,
+    concurrent: 1,
+    chunkConcurrent: 3,
+    autoUpload: false,
+    sessionId: 'demo-attachments',
+    persistOnNavigate: true,
+    persistQueue: true,
+  },
+  {
+    prop: 'images',
+    label: '图片（分片）',
+    compType: 'chunk-upload',
+    limit: 1,
+    accept: 'image',
+    maxSize: 50,
+    multiple: false,
+    chunkSize: 1024 * 1024,
+    autoUpload: true,
+  },
+])
+
+const schema = computed(() => configToSchema(() => uploadConfig.value))
+
+const { scrollTop, formRef, validate } = useForm()
+const comFormRef = ref<{ destroyChunkSessions?: () => void } | null>(null)
+
+async function handleSubmit() {
+  const valid = await validate()
+  if (!valid)
+    return
+
+  uni.showModal({
+    title: '提交成功',
+    content: JSON.stringify(formModel, null, 2),
+    showCancel: false,
+  })
+}
+
+function handleReset() {
+  comFormRef.value?.destroyChunkSessions?.()
+  formModel.attachments = []
+  formModel.images = null
+}
+</script>
+
+<template>
+  <AppShell>
+    <view class="chunk-upload-demo card-form h-full overflow-auto">
+      <text class="chunk-upload-demo__intro">
+        ComChunkUpload 支持迅雷式断点续传：选文件后本地持久化，断电/切页/重启后文件仍在，可暂停、继续、取消；H5 / 小程序 / App 统一实现。
+      </text>
+
+      <scroll-view class="container" direction="vertical" :scroll-top="scrollTop" :scroll-with-animation="true">
+        <wd-form ref="formRef" :model="formModel" :schema="schema" layout="horizontal" title-width="auto">
+          <view class="chunk-upload-demo__section">
+            <text class="chunk-upload-demo__section-title">
+              附件上传
+            </text>
+            <com-form ref="comFormRef" :config="uploadConfig" :form="formModel" embedded />
+          </view>
+        </wd-form>
+      </scroll-view>
+
+      <view class="footer-box">
+        <FooterBtn type="primary" text="提交" @click="handleSubmit" />
+        <FooterBtn custom-class="chunk-upload-demo__reset-btn" text="重置" @click="handleReset" />
+      </view>
+    </view>
+  </AppShell>
+</template>
+
+<style lang="scss" scoped>
+.chunk-upload-demo {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 24rpx 24rpx 48rpx;
+  background: #f5f7fa;
+  box-sizing: border-box;
+
+  &__intro {
+    margin-bottom: 24rpx;
+    padding: 24rpx;
+    font-size: 26rpx;
+    line-height: 1.6;
+    color: #4e5969;
+    background: #fff;
+    border-radius: 16rpx;
+  }
+
+  &__section {
+    margin-bottom: 24rpx;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 16rpx;
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__section-title {
+    padding: 24rpx 24rpx 8rpx;
+    font-size: 28rpx;
+    font-weight: 600;
+    color: #1d2129;
+  }
+}
+</style>
+
+<style lang="scss">
+.chunk-upload-demo {
+  &__reset-btn {
+    margin-top: 0 !important;
+  }
+}
+</style>

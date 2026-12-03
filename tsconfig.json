@@ -1,0 +1,43 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "module": "ESNext",
+    "target": "ESNext",
+    "lib": ["DOM", "ESNext"],
+    "strict": true,
+    "jsx": "preserve",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "strictNullChecks": true,
+    "allowJs": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
+    "moduleResolution": "bundler",
+    "types": [
+      "vite/client"
+    ],
+    "paths": {
+      "@/*": ["src/*"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.d.ts",
+    "src/**/*.tsx",
+    "src/**/*.vue",
+    "src/**/*.uvue",
+    "src/**/*.json",
+    "src/locale-remote/**/*.json",
+    "src/auto-imports.d.ts",
+    "src/components.d.ts",
+    "src/env.d.ts"
+  ],
+  "exclude": [
+    "dist",
+    "unpackage",
+    "node_modules",
+    "src/**/uni_modules/**",
+    "_legacy-*"
+  ]
+}

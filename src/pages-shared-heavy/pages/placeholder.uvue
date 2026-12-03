@@ -1,0 +1,12 @@
+<template>
+  <view class="placeholder" />
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style scoped>
+.placeholder {
+  min-height: 1px;
+}
+</style>

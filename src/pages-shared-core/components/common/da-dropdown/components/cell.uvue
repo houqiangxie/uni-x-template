@@ -1,0 +1,150 @@
+<template>
+  <view class="da-dropdown-cell">
+    <view
+      v-for="(item, index) in cellOptions"
+      :key="item.value"
+      class="da-dropdown-cell-item"
+      :class="[
+        item.checked ? 'da-dropdown-cell-item--actived' : '',
+        item.disabled ? 'da-dropdown-cell-item--disabled' : '',
+        index === cellOptions.length - 1 ? 'da-dropdown-cell-item--last' : '',
+      ]"
+      @click="handleSelect(item)"
+    >
+      <text
+        class="da-dropdown-cell-item--label"
+        :class="{ 'da-dropdown-cell-item--label-actived': item.checked, 'da-dropdown-cell-item--label-disabled': item.disabled }"
+      >
+        {{ item.label }}
+      </text>
+      <text
+        class="da-dropdown-cell-item--suffix"
+        :class="{ 'da-dropdown-cell-item--suffix-actived': item.checked, 'da-dropdown-cell-item--suffix-disabled': item.disabled }"
+      >
+        {{ item.suffix }}
+      </text>
+      <text v-if="item.checked && showIcon" class="da-dropdown-cell-item--check">{{ '\ue736' }}</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { createCellOptions } from '../utils'
+
+const props = defineProps({
+  dropdownItem: { type: Object, default: null },
+  dropdownIndex: { type: Number },
+})
+
+const emit = defineEmits(['success'])
+
+const cellOptions = ref([])
+const showIcon = ref(false)
+
+function syncCellOptions() {
+  const item = props.dropdownItem
+  if (item?.options?.length)
+    cellOptions.value = createCellOptions(item.options, item.value)
+  else
+    cellOptions.value = []
+
+  showIcon.value = item?.showIcon || false
+}
+
+function handleSelect(item) {
+  if (item.disabled)
+    return
+
+  const menuProp = props.dropdownItem?.prop
+  if (!menuProp) {
+    console.error(`菜单项${props.dropdownItem?.title}未定义prop，返回内容失败`)
+    return
+  }
+
+  emit('success', { [menuProp]: item.value }, item, props.dropdownIndex)
+}
+
+watch(() => props.dropdownItem?.options, syncCellOptions, { deep: true })
+watch(() => props.dropdownItem?.value, syncCellOptions)
+
+syncCellOptions()
+</script>
+
+<style lang="scss" scoped>
+// 下拉列表
+.da-dropdown-cell {
+  --cell-height: 94rpx;
+  --cell-height1: 60rpx;
+  padding: 0rpx 20rpx;
+  width: 100%;
+  max-height: 60vh;
+  box-sizing: border-box;
+  overflow: hidden auto;
+}
+
+.da-dropdown-cell-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: var(--cell-height);
+  padding: 0 24rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  border-bottom: 1rpx dashed #dedede;
+
+  &--last {
+    border-bottom: none;
+  }
+
+  &--disabled {
+    background: #efefef;
+  }
+
+  &--label {
+    flex-grow: 1;
+    max-width: 80%;
+    overflow: hidden;
+    font-size: 28rpx;
+    color: var(--dropdown-text-color);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &--suffix {
+    flex-grow: 1;
+    margin-left: 10px;
+    overflow: hidden;
+    font-size: 24rpx;
+    color: #999;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &--check {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--cell-height1);
+    height: var(--cell-height);
+    font-family: 'da-dropdown-iconfont' !important;
+    font-size: calc(var(--cell-height) / 2);
+    font-style: normal;
+    color: var(--dropdown-theme-color);
+    line-height: 1;
+  }
+
+  &--label-actived,
+  &--suffix-actived {
+    color: var(--dropdown-theme-color);
+  }
+
+  &--label-disabled,
+  &--suffix-disabled {
+    color: #aaa;
+  }
+}
+</style>

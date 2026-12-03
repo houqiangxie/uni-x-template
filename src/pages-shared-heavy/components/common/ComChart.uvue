@@ -1,0 +1,142 @@
+<template>
+  <view v-if="isData" class="chart-box">
+    <l-echart ref="chartRef" @finished="init" />
+  </view>
+  <empty v-else :text="text" :image-size="imageSize" />
+</template>
+
+<script setup lang="ts">
+import LEchart from '@/pages-shared-heavy/uni_modules/lime-echart/components/l-echart/l-echart.vue'
+
+// #ifdef MP
+const echarts = require('../../uni_modules/lime-echart/static/echarts.min')
+// #endif
+// #ifndef MP
+import * as echarts from 'echarts/core'
+import {
+  LineChart,
+  BarChart,
+  PieChart,
+} from 'echarts/charts'
+import {
+  TitleComponent,
+  TooltipComponent,
+  GridComponent,
+  DatasetComponent,
+  TransformComponent,
+  LegendComponent,
+} from 'echarts/components'
+import {
+  LabelLayout,
+  UniversalTransition,
+} from 'echarts/features'
+import {
+  CanvasRenderer,
+} from 'echarts/renderers'
+
+echarts.use([
+  LegendComponent,
+  TitleComponent,
+  TooltipComponent,
+  GridComponent,
+  DatasetComponent,
+  TransformComponent,
+  LineChart,
+  BarChart,
+  PieChart,
+  LabelLayout,
+  UniversalTransition,
+  CanvasRenderer,
+])
+// #endif
+
+const props = withDefaults(defineProps<{
+  option: Record<string, any>
+  isData?: boolean
+  text?: string
+  imageSize?: string | number
+}>(), {
+  isData: true,
+  text: '暂无数据',
+  imageSize: 160,
+})
+
+const chartRef = ref<any>(null)
+const chartInstance = ref<any>(null)
+
+async function init() {
+  if (!chartRef.value)
+    return
+
+  try {
+    chartInstance.value = await chartRef.value.init(echarts)
+    chartInstance.value.setOption(props.option, { notMerge: true })
+    chartInstance.value.resize()
+  }
+  catch (error) {
+    console.error('图表初始化失败:', error)
+  }
+}
+
+function render() {
+  if (chartInstance.value) {
+    chartInstance.value.setOption(props.option, { notMerge: true })
+    chartInstance.value.resize()
+    return
+  }
+
+  chartRef.value?.setOption(props.option)
+  chartRef.value?.resize()
+}
+
+function disposeChart() {
+  if (chartRef.value)
+    chartRef.value.dispose()
+  chartInstance.value = null
+}
+
+function resize(size?: any) {
+  if (chartInstance.value) {
+    chartInstance.value.resize(size)
+    return
+  }
+  chartRef.value?.resize(size)
+}
+
+function save(options: Record<string, any> = {}) {
+  chartRef.value?.canvasToTempFilePath(options)
+}
+
+watch(
+  () => props.option,
+  (newOption, oldOption) => {
+    const newType = newOption?.series?.[0]?.type
+    const oldType = oldOption?.series?.[0]?.type
+    if (chartInstance.value && oldType && newType && oldType !== newType) {
+      disposeChart()
+      nextTick(() => init())
+      return
+    }
+    render()
+  },
+  { deep: true },
+)
+
+onBeforeUnmount(() => {
+  disposeChart()
+})
+
+defineExpose({
+  resize,
+  save,
+  init,
+})
+</script>
+
+<style scoped>
+.chart-box {
+  position: relative;
+  height: 100%;
+  width: 100%;
+}
+</style>

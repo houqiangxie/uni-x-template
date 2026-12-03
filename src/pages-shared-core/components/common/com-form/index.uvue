@@ -1,0 +1,577 @@
+<template>
+  <wd-cell-group :border="border" title="" :custom-class="groupClass">
+    <slot name="pre-slot" />
+    <template v-for="row in renderRows" :key="row.key">
+      <view
+        v-if="row.kind === 'loop-header'"
+        class="flex items-center justify-between px-3 py-2 bg-gray-50"
+      >
+        <slot
+          name="loop-head"
+          :loop-index="row.loopIndex"
+          :item="row.arrayItem"
+          :config="row.loopConfig"
+          :context="row.loopContext"
+          :title="row.title"
+        >
+          <text>{{ row.title }}</text>
+        </slot>
+      </view>
+      <view v-else>
+        <wd-form-item v-bind="row.formItemAttrs">
+          <wd-input
+            v-if="row.item.compType === 'input'"
+            v-model="getModel(row)[row.item.key]"
+            :bordered="row.item.bordered"
+            :placeholder="row.item.placeholder"
+            :readonly="row.item.readonly"
+            :suffix-icon="row.item.suffixIcon"
+            :maxlength="row.item.maxlength"
+            :type="row.item.inputType || 'text'"
+            v-bind="row.childProps"
+            :align-right="row.ctx.valueAlign === 'right'"
+            @input="row.item.change"
+            @focus="row.item.onFocus"
+          />
+          <wd-textarea
+            v-else-if="row.item.compType === 'textarea'"
+            v-model="getModel(row)[row.item.key]"
+            auto-height
+            :bordered="row.item.bordered"
+            :placeholder="row.item.placeholder"
+            v-bind="row.childProps"
+            :custom-class="row.ctx.valueAlign === 'right' ? 'com-form__textarea--right' : ''"
+            @input="row.item.change"
+          />
+          <wd-datetime-picker
+            v-else-if="row.item.compType === 'picker-date'"
+            v-model="getModel(row)[row.item.key]"
+            custom-value-class="picker-date"
+            root-portal
+            v-bind="row.childProps"
+            @confirm="row.item.change"
+          />
+          <ComUpload
+            v-else-if="row.item.compType === 'upload'"
+            v-model="getModel(row)[row.item.key]"
+            v-bind="row.childProps"
+            @change="row.item.change"
+          />
+          <ComChunkUpload
+            v-else-if="row.item.compType === 'chunk-upload'"
+            v-model="getModel(row)[row.item.key]"
+            v-bind="row.childProps"
+            @change="row.item.change"
+          />
+          <Sign
+            v-else-if="row.item.compType === 'sign'"
+            v-model="getModel(row)[row.item.key]"
+            v-bind="row.childProps"
+            @change="row.item.change"
+          />
+          <ComSelect
+            v-else-if="row.item.compType === 'select'"
+            v-model="getModel(row)[row.item.key]"
+            :columns="row.item.columns"
+            :show-arrow="row.item.showArrow ?? false"
+            v-bind="row.childProps"
+            :align-right="row.ctx.valueAlign === 'right'"
+            @change="row.item.change"
+          />
+          <ComTree
+            v-else-if="row.item.compType === 'tree'"
+            v-model="getModel(row)[row.item.key]"
+            :options="row.item.options"
+            :show-arrow="row.item.showArrow ?? false"
+            v-bind="row.childProps"
+            :align-right="row.ctx.valueAlign === 'right'"
+            @change="row.item.change"
+          />
+          <com-date-time-range-select
+            v-else-if="row.item.compType === 'date'"
+            v-model="getModel(row)[row.item.key]"
+            type="date"
+            compact
+            :clearable="false"
+            bg-color="transparent"
+            v-bind="row.childProps"
+            @change="row.item.change"
+          />
+          <view
+            v-else-if="row.item.compType === 'radio'"
+            :class="`com-form__control-group com-form__control-group--${row.ctx.valueAlign}`"
+          >
+            <wd-radio-group
+              v-model="getModel(row)[row.item.key]"
+              direction="horizontal"
+              v-bind="row.childProps"
+              custom-class="com-form__control-group-inner"
+              @change="row.item.change"
+            >
+              <wd-radio
+                v-for="column in row.item.columns"
+                :key="column.value"
+                :value="column.value"
+                type="dot"
+                placement="left"
+              >
+                <text>{{ column.text }}</text>
+              </wd-radio>
+            </wd-radio-group>
+          </view>
+          <view
+            v-else-if="row.item.compType === 'checkbox'"
+            :class="`com-form__control-group com-form__control-group--${row.ctx.valueAlign}`"
+          >
+            <wd-checkbox-group
+              v-model="getModel(row)[row.item.key]"
+              direction="horizontal"
+              v-bind="row.childProps"
+              custom-class="com-form__control-group-inner"
+              @change="row.item.change"
+            >
+              <wd-checkbox
+                v-for="column in row.item.columns"
+                :key="column.value"
+                :name="column.value"
+                type="square"
+                placement="left"
+              >
+                <text>{{ column.text }}</text>
+              </wd-checkbox>
+            </wd-checkbox-group>
+          </view>
+          <wd-input-number
+            v-else-if="row.item.compType === 'number'"
+            v-model="getModel(row)[row.item.key]"
+            v-bind="row.childProps"
+            @change="row.item.change"
+          />
+          <view
+            v-else-if="row.item.compType === 'switch'"
+            class="com-form__switch"
+            :class="`com-form__switch--${row.ctx.valueAlign}`"
+          >
+            <wd-switch
+              v-model="getModel(row)[row.item.key]"
+              v-bind="row.childProps"
+              @change="row.item.change"
+            />
+          </view>
+          <slot v-else-if="row.item.compType === 'slot1'" name="slot1" :item="row.item" />
+          <slot v-else-if="row.item.compType === 'slot2'" name="slot2" :item="row.item" />
+          <slot v-else-if="row.item.compType === 'slot3'" name="slot3" :item="row.item" />
+          <slot v-else-if="row.item.compType === 'slot4'" name="slot4" :item="row.item" />
+          <slot v-else-if="row.item.compType === 'slot5'" name="slot5" :item="row.item" />
+        </wd-form-item>
+      </view>
+    </template>
+    <slot name="suf-slot" />
+  </wd-cell-group>
+</template>
+
+<script setup lang="ts">
+import { formKey } from '@wot-ui/x/components/wd-form/types'
+import { buildFormRenderRows } from './formRender'
+
+defineOptions({ inheritAttrs: false })
+
+/**
+ * com-form 自身支持的 layout / valueAlign 等既可走 props，也可走 attrs；未传时再回落到 wd-form，最后才是 com-form 默认值。
+ * valueAlign 未配置时：纵向左对齐；横向下默认右对齐（含 radio/checkbox）；upload 等控件组仍默认左对齐。
+ */
+const props = defineProps({
+  config: {
+    type: Array,
+    default: () => [],
+  },
+  form: {
+    type: Object,
+    default: () => ({}),
+  },
+  disabled: {
+    type: Boolean,
+    default: false,
+  },
+  basePath: {
+    type: String,
+    default: '',
+  },
+  vertical: {
+    type: Boolean,
+    default: false,
+  },
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+  border: {
+    type: Boolean,
+    default: true,
+  },
+  titleWidth: {
+    type: [String, Number],
+    default: 'auto',
+  },
+})
+
+const attrs = useAttrs()
+const formProvide = inject(formKey, null)
+
+const LINK_COMP_TYPES = ['select', 'tree', 'picker-date', 'date']
+/** 横向布局下内容区默认左对齐的控件 */
+const LEFT_ALIGN_COMP_TYPES = ['upload', 'chunk-upload']
+
+/** 不向子组件透传的表单项元数据字段（columns/options 由模板显式绑定） */
+const FORM_ITEM_META_KEYS = new Set([
+  'prop',
+  'label',
+  'title',
+  'titleWidth',
+  'compType',
+  'required',
+  'hidden',
+  'hiddenLabel',
+  'rules',
+  'extendRules',
+  'customValidators',
+  'validationType',
+  'validationMessage',
+  'key',
+  'uuid',
+  'change',
+  'onFocus',
+  'isLink',
+  'disabled',
+  'vertical',
+  'border',
+  'center',
+  'size',
+  'layout',
+  'valueAlign',
+  'asteriskPosition',
+  'hideAsterisk',
+  'ellipsis',
+  'validateTrigger',
+  'clickable',
+  'prefixIcon',
+  'iconSize',
+  'iconPrefix',
+  'cssIcon',
+  'alignRight',
+  'columns',
+  'options',
+])
+
+/** 允许从 item / com-form attrs 覆盖到 form-item 的字段；未设置时走 form-item / Form 默认 */
+const FORM_ITEM_OVERRIDE_KEYS = [
+  'center',
+  'size',
+  'asteriskPosition',
+  'hideAsterisk',
+  'ellipsis',
+  'validateTrigger',
+  'clickable',
+  'placeholder',
+  'value',
+  'prefixIcon',
+  'iconSize',
+  'iconPrefix',
+  'cssIcon',
+]
+
+const groupClass = computed(() => {
+  const classes = ['com-form']
+  const isVertical = props.vertical || resolveAttr('layout') === 'vertical'
+  if (props.embedded)
+    return [...classes, 'pb-2 rounded-lg overflow-hidden'].join(' ')
+  return [...classes, isVertical ? 'vertical' : '', 'm-3 rounded-lg overflow-hidden'].filter(Boolean).join(' ')
+})
+
+const renderRows = computed(() => {
+  const rows = buildFormRenderRows(props.config, props.form, {
+    basePath: props.basePath,
+    disabled: props.disabled,
+  })
+
+  return rows.map((row) => {
+    if (row.kind !== 'field')
+      return row
+
+    const ctx = resolveItemContext(row.item, row.fieldIndex)
+    return {
+      ...row,
+      ctx,
+      formItemAttrs: getFormItemAttrs(row.item, ctx),
+      childProps: pickChildProps(row.item, ctx),
+    }
+  })
+})
+
+function toKebabCase(key) {
+  return key.replace(/[A-Z]/g, m => `-${m.toLowerCase()}`)
+}
+
+function toCamelCase(key) {
+  return key.replace(/-([a-z])/g, (_, c) => c.toUpperCase())
+}
+
+/** 未传值（空字符串）的 attrs 布尔属性按 true 处理 */
+function normalizeAttrValue(value) {
+  return value === '' ? true : value
+}
+
+function resolveAttr(key) {
+  const camel = toCamelCase(key)
+  const kebab = toKebabCase(camel)
+  const raw = attrs[camel] ?? attrs[kebab]
+  return raw === undefined ? undefined : normalizeAttrValue(raw)
+}
+
+function getItemProp(item, key) {
+  if (item?.[key] !== undefined)
+    return item[key]
+  const kebab = toKebabCase(key)
+  if (kebab !== key && item?.[kebab] !== undefined)
+    return item[kebab]
+  return undefined
+}
+
+/** item > com-form(props/attrs)；disabled 另见 Form；其余走 com-form 默认 */
+function resolveComFormProp(item, key) {
+  const fromItem = getItemProp(item, key)
+  if (fromItem !== undefined)
+    return fromItem
+  if (key === 'disabled') {
+    // props.disabled 为 true 时优先生效；为 false 时不覆盖 Form.disabled，交由上层决定
+    if (props.disabled)
+      return true
+    return undefined
+  }
+  if (Object.prototype.hasOwnProperty.call(props, key) && props[key] !== undefined)
+    return props[key]
+  return resolveAttr(key)
+}
+
+function resolveBooleanComForm(item, key, fallback = false) {
+  const value = resolveComFormProp(item, key)
+  return value === undefined ? fallback : !!value
+}
+
+function getFormProps() {
+  // @wot-ui/x 的 formKey 注入形态为 { value: FormContext, register, notify }
+  return formProvide?.value?.props ?? formProvide?.props
+}
+
+function resolveLayout(item) {
+  const layout = resolveComFormProp(item, 'layout')
+  if (layout !== undefined)
+    return layout
+  if (resolveBooleanComForm(item, 'vertical'))
+    return 'vertical'
+  return getFormProps()?.layout || 'horizontal'
+}
+
+/** 解析最终生效的 disabled：item > com-form > Form；供 wd-* 与表单禁用态使用 */
+function resolveEffectiveDisabled(formItem) {
+  const fromItem = getItemProp(formItem, 'disabled')
+  if (fromItem !== undefined)
+    return !!fromItem
+  if (props.disabled)
+    return true
+  return Boolean(getFormProps()?.disabled)
+}
+
+function resolveItemContext(formItem, index) {
+  const formItemDisabled = resolveComFormProp(formItem, 'disabled')
+  const disabled = resolveEffectiveDisabled(formItem)
+  const layout = resolveLayout(formItem)
+  const vertical = layout === 'vertical' || resolveBooleanComForm(formItem, 'vertical')
+  const border = resolveBooleanComForm(formItem, 'border', props.border)
+  const configuredValueAlign = resolveComFormProp(formItem, 'valueAlign')
+  const valueAlign = configuredValueAlign
+    || getFormProps()?.valueAlign
+    || (vertical || LEFT_ALIGN_COMP_TYPES.includes(formItem.compType) ? 'left' : 'right')
+
+  let isLink = false
+  if (formItem.isLink !== undefined)
+    isLink = !!formItem.isLink
+  else if (LINK_COMP_TYPES.includes(formItem.compType))
+    isLink = !vertical && !disabled
+
+  const itemBorder = getItemProp(formItem, 'border') !== undefined
+    ? !!getItemProp(formItem, 'border')
+    : border && index > 0
+
+  return {
+    disabled,
+    formItemDisabled,
+    vertical,
+    layout,
+    border,
+    valueAlign,
+    isLink,
+    itemBorder,
+  }
+}
+
+function pickChildProps(formItem, resolved) {
+  // 其余字段原样透传给子组件；wd-* 需要明确 disabled，避免仅依赖 Form 注入；falsy 也会显式传入
+  const childProps = { disabled: resolved.disabled }
+
+  for (const [key, value] of Object.entries(formItem)) {
+    if (value === undefined || FORM_ITEM_META_KEYS.has(key) || key.includes('-'))
+      continue
+    childProps[key] = value
+  }
+
+  return childProps
+}
+
+function assignIfDefined(target, key, value) {
+  if (value !== undefined)
+    target[key] = value
+}
+
+/**
+ * 合并 item / com-form 配置得到 form-item attrs + 对齐等展示相关属性。
+ * center/size/... 未在本层设置时交给 wd-form-item / Form。
+ * disabled：若 item/com-form 未显式配置，不传 false，以免覆盖 Form.disabled。
+ */
+function getFormItemAttrs(formItem, resolved) {
+  const itemAttrs = {
+    title: formItem.hiddenLabel ? '' : (formItem.title ?? formItem.label),
+    prop: formItem.prop,
+    border: resolved.itemBorder,
+    titleWidth: getItemProp(formItem, 'titleWidth') ?? props.titleWidth,
+    valueAlign: resolved.valueAlign,
+    // 样式隔离 2.0：走 externalClasses/customClass，避免 :deep
+    customClass: 'com-form-item',
+    customTitleClass: 'com-form-item__title',
+    customValueClass: `com-form-item__value com-form-item__value--${resolved.valueAlign}`,
+  }
+
+  assignIfDefined(itemAttrs, 'disabled', resolved.formItemDisabled)
+
+  if (resolved.layout)
+    itemAttrs.layout = resolved.layout
+  if (resolved.isLink)
+    itemAttrs.isLink = true
+
+  assignIfDefined(itemAttrs, 'required', getItemProp(formItem, 'required'))
+
+  for (const key of FORM_ITEM_OVERRIDE_KEYS) {
+    const fromItem = getItemProp(formItem, key)
+    if (fromItem !== undefined) {
+      itemAttrs[key] = fromItem
+      continue
+    }
+    const fromAttr = resolveAttr(key)
+    if (fromAttr !== undefined)
+      itemAttrs[key] = fromAttr
+  }
+
+  // switch 默认垂直居中，避免与文案错位
+  if (formItem.compType === 'switch' && itemAttrs.center === undefined)
+    itemAttrs.center = true
+
+  return itemAttrs
+}
+
+function getModel(row) {
+  return row.arrayItem ?? props.form
+}
+
+/** 销毁 config 里声明了 sessionId 的分片上传会话（重置表单时用） */
+function destroyChunkSessions() {
+  const list = props.config
+  if (!list || !list.length)
+    return
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i]
+    if (item && item.compType === 'chunk-upload' && item.sessionId)
+      destroyChunkUploadSession(item.sessionId)
+  }
+}
+
+defineExpose({
+  destroyChunkSessions,
+})
+</script>
+
+<style lang="scss">
+/* uni-app x 样式隔离 2.0：挂在 form-item / 子控件的 custom-class 上 */
+.com-form-item {
+  &__title {
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  &__value {
+    &--left {
+      text-align: left;
+    }
+
+    &--right {
+      text-align: right;
+    }
+
+    &--center {
+      text-align: center;
+    }
+  }
+}
+
+.com-form {
+  &__control-group {
+    /* 外层负责对齐；组组件内部（尤其 checkbox __body）才是选项 flex 容器 */
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
+
+    &--left {
+      justify-content: flex-start;
+    }
+
+    &--right {
+      justify-content: flex-end;
+    }
+
+    &--center {
+      justify-content: center;
+    }
+
+    /* 收窄为内容宽度，父级 justify-content 才能把选项推到右/中 */
+    &-inner {
+      width: auto !important;
+    }
+  }
+
+  /* 校验提示对齐由 @wot-ui/x wd-form-item 按 valueAlign 内联处理（蒸汽无 :deep / 后代选择器） */
+
+  &__textarea--right {
+    text-align: right;
+  }
+
+  &__switch {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+
+    &--left {
+      justify-content: flex-start;
+    }
+
+    &--right {
+      justify-content: flex-end;
+    }
+
+    &--center {
+      justify-content: center;
+    }
+  }
+}
+</style>

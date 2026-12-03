@@ -1,0 +1,25 @@
+<script setup lang="ts">
+import { useDialog } from '@wot-ui/x/components/wd-dialog'
+import { setNotifyDefaultOptions, useNotify } from '@wot-ui/x/components/wd-notify'
+import { useToast } from '@wot-ui/x/components/wd-toast'
+import { getStatusBarHeight } from '@/utils/system-info'
+import { runColdStartGuard, setLaunchOptions } from './router'
+
+
+onLaunch((options) => {
+  setNotifyDefaultOptions({ safeHeight: getStatusBarHeight() })
+  uni.$toast = useToast()
+  uni.$notify = useNotify()
+  uni.$dialog = useDialog()
+  setLaunchOptions(options)
+})
+
+/** H5 刷新 / App 冷启动：onLaunch 时页面栈可能未就绪，在首个 onShow 补执行守卫 */
+onShow(() => {
+  runColdStartGuard()
+})
+</script>
+
+<style lang="scss">
+@use './styles/main.scss' with ($base-url: $base-url);
+</style>

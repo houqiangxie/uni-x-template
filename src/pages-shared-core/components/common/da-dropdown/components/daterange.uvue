@@ -1,0 +1,214 @@
+<template>
+  <view class="da-dropdown-daterange-box">
+    <view class="da-dropdown-daterange">
+      <uni-calendar-picker
+        ref="calendarRef"
+        range
+        confirm
+        v-model:range-start="rangeStart"
+        v-model:range-end="rangeEnd"
+        placeholder="请选择日期"
+        title="选择日期范围"
+        range-start-label="开始"
+        range-end-label="结束"
+        v-bind="componentProps"
+        @change="handlePickerConfirm"
+      >
+        <template #default>
+          <view class="da-dropdown-daterange-inner">
+            <text class="da-dropdown-daterange--date" :class="daterange.start ? 'da-dropdown-daterange--date-actived' : ''">
+              {{ daterange.start || '请选择日期' }}
+            </text>
+            <text class="da-dropdown-daterange--separate">
+              至
+            </text>
+            <text class="da-dropdown-daterange--date" :class="daterange.end ? 'da-dropdown-daterange--date-actived' : ''">
+              {{ daterange.end || '请选择日期' }}
+            </text>
+          </view>
+        </template>
+      </uni-calendar-picker>
+    </view>
+
+    <view v-if="dropdownItem.showQuick" class="da-dropdown-daterange-tags">
+      <block v-for="tag in dateTagList" :key="tag.value">
+        <view
+          class="da-dropdown-tag"
+          :class="datetag === tag.value ? 'da-dropdown-tag--actived' : ''"
+          @click="handleTagDate(tag.value)"
+        >
+          <view v-if="datetag === tag.value" class="da-dropdown-tag__bg" />
+          <text
+            class="da-dropdown-tag--text"
+            :class="{ 'da-dropdown-tag--text-actived': datetag === tag.value }"
+          >
+            {{ tag.label }}
+          </text>
+        </view>
+      </block>
+    </view>
+
+    <PartDropdownFooter
+      :reset-text="dropdownItem.resetText"
+      :confirm-text="dropdownItem.confirmText"
+      @reset="handleReset"
+      @confirm="handleConfirm"
+    />
+  </view>
+</template>
+
+<script setup lang="ts">
+import dayjs from 'dayjs'
+import { createDaterangeState, deepClone, getRangeDate, hasDaterangeValue } from '../utils'
+import PartDropdownFooter from './part-dropdown-footer.uvue'
+
+const props = defineProps({
+  dropdownItem: { type: Object, default: null },
+  dropdownIndex: { type: Number },
+})
+const emit = defineEmits(['success'])
+const daterange = ref({ start: '', end: '' })
+const rangeStart = ref('')
+const rangeEnd = ref('')
+const calendarRef = ref()
+const datetag = ref('')
+const dateTagList = [
+  { value: '-7', label: '本周' },
+  { value: '-14', label: '上周' },
+  { value: '-30', label: '本月' },
+  { value: '-60', label: '上月' },
+  { value: '7', label: '近7天' },
+  { value: '15', label: '近15天' },
+  { value: '30', label: '近30天' },
+]
+const componentProps = computed(() => props.dropdownItem?.componentProps || props.dropdownItem?.componentProp || {})
+
+function syncPickerFromRange(range: { start?: string, end?: string }) {
+  rangeStart.value = range?.start ? dayjs(range.start).format('YYYY-MM-DD') : ''
+  rangeEnd.value = range?.end ? dayjs(range.end).format('YYYY-MM-DD') : ''
+}
+
+function syncDaterange(mode = 'current') {
+  const state = createDaterangeState(props.dropdownItem, mode)
+  daterange.value = state.daterange
+  syncPickerFromRange(state.daterange)
+  datetag.value = state.datetag
+}
+
+function handlePickerConfirm(payload: any) {
+  const start = payload?.start || rangeStart.value
+  const end = payload?.end || rangeEnd.value
+  const next = {
+    start: start ? dayjs(start).format('YYYY-MM-DD') : '',
+    end: end ? dayjs(end).format('YYYY-MM-DD') : '',
+  }
+  daterange.value = next
+  syncPickerFromRange(next)
+  datetag.value = ''
+}
+
+function handleTagDate(code: string) {
+  daterange.value = getRangeDate(code)
+  syncPickerFromRange(daterange.value)
+  datetag.value = code
+}
+
+function handleReset() {
+  syncDaterange('reset')
+}
+
+function handleConfirm() {
+  const menuProp = props.dropdownItem?.prop
+  if (!menuProp) {
+    console.error(`菜单项${props.dropdownItem?.title}未定义prop，返回内容失败`)
+    return
+  }
+  const result = hasDaterangeValue(daterange.value) ? deepClone(daterange.value) : { start: '', end: '' }
+  emit('success', { [menuProp]: result }, result, props.dropdownIndex)
+}
+
+watch(() => props.dropdownItem?.value, () => syncDaterange('current'), { deep: true })
+syncDaterange('current')
+</script>
+
+<style lang="scss" scoped>
+.da-dropdown-daterange {
+  margin: 24rpx;
+  background-color: #f5f5f5;
+  border-radius: 999rpx;
+
+  &-inner {
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  &--date {
+    flex-grow: 1;
+    height: 66rpx;
+    padding: 0 24rpx;
+    font-size: 26rpx;
+    line-height: 66rpx;
+    color: var(--dropdown-text-color);
+    text-align: center;
+    border-radius: 4rpx;
+  }
+
+  &--date-actived {
+    color: var(--dropdown-theme-color);
+  }
+
+  &--separate {
+    flex-shrink: 0;
+    padding: 0 20rpx;
+    font-size: 26rpx;
+    color: var(--dropdown-text-color);
+  }
+
+  &-tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding: 0 24rpx;
+  }
+}
+
+.da-dropdown-tag {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20rpx 40rpx;
+  margin-right: 20rpx;
+  margin-bottom: 20rpx;
+  overflow: hidden;
+  background-color: #f5f5f5;
+  border-radius: 999rpx;
+
+  &--actived {
+    background-color: #fff;
+  }
+
+  &__bg {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 0;
+    background-color: var(--dropdown-theme-color);
+    opacity: 0.05;
+  }
+
+  &--text {
+    position: relative;
+    z-index: 1;
+    font-size: 28rpx;
+    color: var(--dropdown-text-color);
+  }
+
+  &--text-actived {
+    color: var(--dropdown-theme-color);
+  }
+}
+</style>

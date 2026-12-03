@@ -1,0 +1,128 @@
+{
+	"globalStyle": {
+		"navigationBarTitleText": "Uni 模板",
+		"navigationBarBackgroundColor": "@navBgColor",
+		"navigationBarTextStyle": "@navTxtStyle",
+		"backgroundColor": "@bgColor",
+		"backgroundTextStyle": "@bgTxtStyle",
+		"backgroundColorTop": "@bgColorTop",
+		"backgroundColorBottom": "@bgColorBottom",
+		"navigationStyle": "custom"
+	},
+	"easycom": {
+		"autoscan": true,
+		"custom": {
+			"^wd-(.*)": "@wot-ui/x/components/wd-$1/wd-$1.vue",
+			"com-chart": "@/pages-shared-heavy/components/common/ComChart.uvue",
+			"l-echart": "@/pages-shared-heavy/uni_modules/lime-echart/components/l-echart/l-echart.vue",
+			"uni-calendar-picker": "@/pages-shared-core/uni_modules/uni-calendar-picker/components/uni-calendar-picker/uni-calendar-picker.uvue",
+			"uni-calendar-view": "@/pages-shared-core/uni_modules/uni-calendar-view/components/uni-calendar-view/uni-calendar-view.uvue",
+			"da-dropdown": "@/pages-shared-core/components/common/da-dropdown/index.uvue",
+			"com-date-time-range-select": "@/pages-shared-core/components/common/ComDateTimeRangeSelect.uvue",
+			"com-select": "@/pages-shared-core/components/common/ComSelect/index.uvue",
+			"com-tree": "@/pages-shared-core/components/common/ComTree/index.uvue",
+			"com-upload": "@/pages-shared-core/components/common/ComUpload.uvue",
+			"com-chunk-upload": "@/pages-shared-core/components/common/ComChunkUpload.uvue",
+			"sign": "@/pages-shared-core/components/common/Sign.uvue",
+			"com-form": "@/pages-shared-core/components/common/com-form/index.uvue",
+			"com-locale-switch": "@/pages-shared-core/components/common/ComLocaleSwitch.uvue",
+			"scroll-list": "@/pages-shared-core/components/common/ScrollList.uvue",
+			"empty": "@/pages-shared-core/components/common/Empty.uvue",
+			"search": "@/pages-shared-core/components/common/Search.uvue"
+		}
+	},
+	"pages": [
+		{
+			"path": "pages/index",
+			"style": {
+				"navigationBarTitleText": "首页"
+			},
+			"meta": {
+				"showLeftButton": false
+			}
+		},
+		{
+			"path": "pages/login/index",
+			"style": {
+				"navigationStyle": "custom"
+			},
+			"meta": {
+				"hideNavbar": true
+			}
+		}
+	],
+	"preloadRule": {
+		"pages/index": {
+			"network": "all",
+			"packages": [
+				"pages-shared-core"
+			]
+		},
+		"pages/login/index": {
+			"network": "all",
+			"packages": [
+				"pages-shared-core"
+			]
+		}
+	},
+	"__esModule": true,
+	"subPackages": [
+		{
+			"root": "pages-shared-core",
+			"pages": [
+				{
+					"path": "pages/placeholder"
+				}
+			]
+		},
+		{
+			"root": "pages-shared-heavy",
+			"pages": [
+				{
+					"path": "pages/placeholder"
+				}
+			]
+		},
+		{
+			"root": "pages-test",
+			"pages": [
+				{
+					"path": "pages/chart-demo/index",
+					"style": {
+						"navigationBarTitleText": "图表示例"
+					}
+				},
+				{
+					"path": "pages/chunk-upload-demo/index",
+					"style": {
+						"navigationBarTitleText": "大文件上传"
+					}
+				},
+				{
+					"path": "pages/com-select-demo/index",
+					"style": {
+						"navigationBarTitleText": "ComSelect 本地分页"
+					}
+				},
+				{
+					"path": "pages/da-dropdown-demo/index",
+					"style": {
+						"navigationBarTitleText": "Dropdown 示例"
+					}
+				},
+				{
+					"path": "pages/form-demo/index",
+					"style": {
+						"navigationBarTitleText": "表单示例"
+					}
+				},
+				{
+					"path": "pages/upload-center-demo/index",
+					"style": {
+						"navigationBarTitleText": "上传中心"
+					}
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,217 @@
+<script setup lang="ts">
+import dayjs from 'dayjs'
+
+defineOptions({
+  // 蒸汽模式样式隔离 2.0：允许全局/页面 class 影响组件（替代旧 shared / addGlobalClass）
+  styleIsolation: 'app-and-page',
+  options: {
+    multipleSlots: true,
+    virtualHost: true,
+  },
+})
+
+const props = defineProps({
+  type: {
+    default: 'daterange',
+  },
+  clearable: {
+    type: Boolean,
+    default: true,
+  },
+  placeholder: {
+    type: String,
+    default: '请选择',
+  },
+  valueFormat: {
+    type: String,
+    default: 'YYYY-MM-DD',
+  },
+  rest: {
+    type: Object,
+    required: false,
+    default: () => ({}),
+  },
+  bgColor: {
+    type: String,
+    default: 'rgba(255,255,255,0.8)',
+  },
+  /** 表单内嵌时去掉外边距/圆角 */
+  compact: {
+    type: Boolean,
+    default: false,
+  },
+  title: {
+    type: String,
+    default: '选择日期',
+  },
+})
+const emit = defineEmits(['change', 'cancel'])
+const date = defineModel({ default: () => [] as any })
+
+const isRangeType = computed(() => {
+  const t = String(props.type || '')
+  return t.includes('range')
+})
+
+const rangeStart = ref('')
+const rangeEnd = ref('')
+const singleValue = ref('')
+
+function toDisplayDate(value: any) {
+  if (value == null || value === '')
+    return ''
+  const d = dayjs(value)
+  return d.isValid() ? d.format('YYYY-MM-DD') : ''
+}
+
+function formatOutbound(value: string | string[]) {
+  if (!props.valueFormat || props.valueFormat === 'YYYY-MM-DD')
+    return value
+  if (Array.isArray(value))
+    return value.map(item => (item ? dayjs(item).format(props.valueFormat) : item))
+  return value ? dayjs(value).format(props.valueFormat) : value
+}
+
+function syncFromModel() {
+  const raw = date.value
+  if (isRangeType.value) {
+    const arr = Array.isArray(raw) ? raw : []
+    rangeStart.value = toDisplayDate(arr[0])
+    rangeEnd.value = toDisplayDate(arr[1])
+    singleValue.value = ''
+    return
+  }
+  singleValue.value = toDisplayDate(Array.isArray(raw) ? raw[0] : raw)
+  rangeStart.value = ''
+  rangeEnd.value = ''
+}
+
+const dateText = computed(() => {
+  if (isRangeType.value) {
+    if (!rangeStart.value || !rangeEnd.value)
+      return ''
+    return `${rangeStart.value} - ${rangeEnd.value}`
+  }
+  return singleValue.value
+})
+
+function onChange(payload: any) {
+  if (isRangeType.value) {
+    const start = payload?.start || rangeStart.value
+    const end = payload?.end || rangeEnd.value
+    if (!start || !end) {
+      date.value = []
+      emit('change', [])
+      return
+    }
+    const next = formatOutbound([start, end])
+    date.value = next
+    emit('change', next)
+    return
+  }
+
+  const value = typeof payload === 'string' ? payload : singleValue.value
+  if (!value) {
+    date.value = ''
+    emit('change', '')
+    return
+  }
+  const next = formatOutbound(value)
+  date.value = next
+  emit('change', next)
+}
+
+function onclear() {
+  datePickerRef.value?.clearRange?.()
+  if (isRangeType.value) {
+    rangeStart.value = ''
+    rangeEnd.value = ''
+    date.value = []
+    emit('change', [])
+    return
+  }
+  singleValue.value = ''
+  date.value = ''
+  emit('change', '')
+}
+
+const datePickerRef = ref()
+
+function openPicker() {
+  datePickerRef.value?.open?.()
+}
+
+watch(date, () => syncFromModel(), { deep: true, immediate: true })
+
+defineExpose({
+  open: openPicker,
+})
+</script>
+
+<template>
+  <view :class="['date-time-range', { 'is-compact': props.compact }]">
+    <uni-calendar-picker
+      ref="datePickerRef"
+      :range="isRangeType"
+      v-model="singleValue"
+      v-model:range-start="rangeStart"
+      v-model:range-end="rangeEnd"
+      :placeholder="placeholder"
+      :title="title"
+      confirm
+      v-bind="rest"
+      @change="onChange"
+    >
+      <template #default>
+        <view class="date-boxs">
+          <text v-if="dateText" class="text-full text">
+            {{ dateText }}
+          </text>
+          <text v-else class="text-full placeholder text-[#CCCCCC]">
+            {{ placeholder }}
+          </text>
+          <wd-icon v-if="clearable && dateText" name="error-fill" size="30rpx" @click.stop="onclear" />
+          <wd-icon name="caret-down-small" size="40rpx" custom-class="mr-2" color="#999" />
+        </view>
+      </template>
+    </uni-calendar-picker>
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.date-time-range {
+  height: 64rpx;
+  background-color: v-bind(bgColor);
+  border-radius: 100rpx 100rpx 100rpx 100rpx;
+  display: flex;
+  align-items: center;
+  margin-left: 24rpx;
+  margin-right: 24rpx;
+  box-sizing: border-box;
+  width: 100%;
+
+  &.is-compact {
+    margin-left: 0;
+    margin-right: 0;
+    height: auto;
+    min-height: 64rpx;
+    border-radius: 0;
+  }
+}
+
+.date-boxs {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  color: #333;
+  padding-left: 24rpx;
+  font-size: 26rpx;
+}
+
+.text-full {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+</style>

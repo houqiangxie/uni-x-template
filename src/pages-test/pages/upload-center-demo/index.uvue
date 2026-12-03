@@ -1,0 +1,144 @@
+<script setup lang="ts">
+defineUniPage({
+  title: '上传中心',
+})
+
+const router = useRouter()
+
+const UPLOAD_SESSION_ID = 'upload-center-demo'
+
+const fileList = ref<Record<string, any>[]>([])
+const uploadRef = ref<{ destroySession?: () => void } | null>(null)
+
+function goHome() {
+  router.push({ path: '/pages/index' })
+}
+
+function handleClear() {
+  uni.showModal({
+    title: '提示',
+    content: '将清除当前上传会话及本地缓存，确定继续？',
+    success: (res) => {
+      if (!res.confirm)
+        return
+      uploadRef.value?.destroySession?.()
+      fileList.value = []
+    },
+  })
+}
+</script>
+
+<template>
+  <AppShell>
+    <view class="upload-center-demo">
+      <text class="upload-center-demo__intro">
+        独立上传中心示例：直接使用 ComChunkUpload，不依赖表单。选文件后本地持久化，可暂停/继续/取消；离开本页再返回，上传任务仍保留在会话中。
+      </text>
+
+      <view class="upload-center-demo__section">
+        <text class="upload-center-demo__section-title">
+          上传队列
+        </text>
+        <ComChunkUpload
+          ref="uploadRef"
+          v-model="fileList"
+          accept="all"
+          :limit="10"
+          :max-size="500"
+          multiple
+          :chunk-size="2 * 1024 * 1024"
+          :max-retry="3"
+          :chunk-concurrent="3"
+          :auto-upload="false"
+          :session-id="UPLOAD_SESSION_ID"
+          persist-on-navigate
+          persist-queue
+          show-overall-progress
+        />
+      </view>
+
+      <view v-if="fileList.length" class="upload-center-demo__section">
+        <text class="upload-center-demo__section-title">
+          已完成文件
+        </text>
+        <view
+          v-for="file in fileList"
+          :key="file.fileId || file.filePath"
+          class="upload-center-demo__file"
+        >
+          <text class="upload-center-demo__file-name">
+            {{ file.fileName || file.name }}
+          </text>
+          <text class="upload-center-demo__file-id">
+            {{ file.fileId || file.filePath }}
+          </text>
+        </view>
+      </view>
+
+      <view class="upload-center-demo__actions">
+        <wd-button type="primary" plain block text="离开页面（测试切页续传）" @click="goHome" />
+        <wd-button block text="清空会话" @click="handleClear" />
+      </view>
+    </view>
+  </AppShell>
+</template>
+
+<style lang="scss" scoped>
+.upload-center-demo {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 24rpx 24rpx 48rpx;
+  background: #f5f7fa;
+  box-sizing: border-box;
+
+  &__intro {
+    margin-bottom: 24rpx;
+    padding: 24rpx;
+    font-size: 26rpx;
+    line-height: 1.6;
+    color: #4e5969;
+    background: #fff;
+    border-radius: 16rpx;
+  }
+
+  &__section {
+    margin-bottom: 24rpx;
+    padding: 24rpx;
+    background: #fff;
+    border-radius: 16rpx;
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__section-title {
+    margin-bottom: 16rpx;
+    font-size: 28rpx;
+    font-weight: 600;
+    color: #1d2129;
+  }
+
+  &__file {
+    display: flex;
+    flex-direction: column;
+    padding: 16rpx 0;
+  }
+
+  &__file-name {
+    font-size: 26rpx;
+    color: #1d2129;
+  }
+
+  &__file-id {
+    margin-top: 8rpx;
+    font-size: 22rpx;
+    color: #86909c;
+  }
+
+  &__actions {
+    display: flex;
+    flex-direction: column;
+    margin-top: auto;
+  }
+}
+</style>

@@ -1,0 +1,84 @@
+<template>
+  <view class="da-dropdown-footer">
+    <view
+      class="da-dropdown-footer--reset"
+      :class="{ 'da-dropdown-footer--pressed': pressedAction === 'reset' }"
+      @touchstart="pressedAction = 'reset'"
+      @touchend="pressedAction = ''"
+      @touchcancel="pressedAction = ''"
+      @click="handleReset"
+    >
+      <text class="da-dropdown-footer__text">{{ resetText || '重置' }}</text>
+    </view>
+    <view
+      class="da-dropdown-footer--confirm"
+      :class="{ 'da-dropdown-footer--pressed': pressedAction === 'confirm' }"
+      @touchstart="pressedAction = 'confirm'"
+      @touchend="pressedAction = ''"
+      @touchcancel="pressedAction = ''"
+      @click="handleConfirm"
+    >
+      <text class="da-dropdown-footer__text da-dropdown-footer__text--confirm">{{ confirmText || '确定' }}</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+defineProps({
+  resetText: { type: String, default: '重置' },
+  confirmText: { type: String, default: '确定' },
+})
+
+const emit = defineEmits(['confirm', 'reset'])
+
+/** 按压态替代 :hover（蒸汽模式不支持伪类） */
+const pressedAction = ref('')
+
+function handleReset() {
+  emit('reset')
+}
+
+function handleConfirm() {
+  emit('confirm')
+}
+</script>
+
+<style lang="scss" scoped>
+.da-dropdown-footer {
+  display: flex;
+  align-items: center;
+  padding: 24rpx;
+  margin-top: 20rpx;
+
+  &--reset,
+  &--confirm {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: 66rpx;
+    background-color: #fff;
+    border: 2rpx solid #ccc;
+    border-radius: 66rpx;
+  }
+
+  &--confirm {
+    margin-left: 24rpx;
+    background-color: var(--dropdown-theme-color);
+    border-color: var(--dropdown-theme-color);
+  }
+
+  &--pressed {
+    opacity: 0.8;
+  }
+
+  &__text {
+    font-size: 28rpx;
+    color: #555;
+  }
+
+  &__text--confirm {
+    color: #fff;
+  }
+}
+</style>

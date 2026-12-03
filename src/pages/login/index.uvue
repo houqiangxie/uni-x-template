@@ -1,0 +1,375 @@
+<script setup lang="ts">
+import { enableI18n } from '@/utils/config'
+
+defineUniPage({
+  style: {
+    navigationStyle: 'custom',
+  },
+  meta: {
+    hideNavbar: true,
+  },
+})
+
+const { t } = useI18n()
+const router = useRouter()
+const route = useRoute()
+const userStore = useUserStore()
+const form = reactive({
+  username: '',
+  password: '',
+  captchaCode: '',
+  captchaKey: '',
+})
+const codeUrl = ref('')
+const showPassword = ref(false)
+
+function customBlurValidate(prop: 'password' | 'username' | 'captchaCode') {
+  if (prop === 'password' || prop === 'username')
+    form[prop] = form[prop]?.trim()
+}
+
+function validateForm() {
+  if (!form.username?.trim()) {
+    uni.showToast({
+      title: t('login.usernameRequired'),
+      icon: 'none',
+    })
+    return false
+  }
+  if (!form.password?.trim()) {
+    uni.showToast({
+      title: t('login.passwordRequired'),
+      icon: 'none',
+    })
+    return false
+  }
+  if (!form.captchaCode?.trim()) {
+    uni.showToast({
+      title: t('login.captchaRequired'),
+      icon: 'none',
+    })
+    return false
+  }
+  return true
+}
+
+/** 将后端 base64 验证码图片转为 data URL */
+function toCaptchaDataUrl(img: string) {
+  if (!img)
+    return ''
+  if (img.startsWith('data:'))
+    return img
+  const mime = img.startsWith('/9j/') ? 'image/jpeg' : img.startsWith('R0lGOD') ? 'image/gif' : 'image/png'
+  return `data:${mime};base64,${img}`
+}
+
+function getCode() {
+  getAuthCode().then((res) => {
+    const data = res.data ?? {}
+    codeUrl.value = toCaptchaDataUrl(data.authImg)
+    form.captchaKey = data.uuid
+    form.captchaCode = ''
+  })
+}
+
+function login() {
+  if (!validateForm())
+    return
+
+  const data = JSON.parse(JSON.stringify(form))
+  data.password = encryptAes128(data.password)
+  loginUser(data).then(async (res) => {
+    if (res) {
+      userStore.setUserInfo({
+        token: res.data.token,
+      })
+      const { data: info } = await getInfo()
+      userStore.setUserInfo({
+        info,
+        token: res.data.token,
+      })
+      nextTick(() => {
+        // 用字符串 fullPath，避免 path 携带 query 时 resolve 无法拆分
+        router.replace(returnUrl.value || '/pages/index')
+      })
+    }
+  }).catch((error) => {
+    console.log('登录失败', error)
+  }).finally(() => {
+    getCode()
+  })
+}
+
+onMounted(() => {
+  uni.removeStorageSync('tab')
+  getCode()
+})
+
+const fallbackReturnUrl = ref('')
+
+const returnUrl = computed(() => {
+  const raw = route.value.query.returnUrl
+  if (raw) {
+    const value = Array.isArray(raw) ? raw[0] : raw
+    if (value)
+      return decodeURIComponent(value)
+  }
+  return fallbackReturnUrl.value
+})
+
+onLoad((option) => {
+  if (option?.returnUrl)
+    fallbackReturnUrl.value = decodeURIComponent(option.returnUrl)
+})
+</script>
+
+<template>
+  <AppShell>
+    <view class="login-container">
+      <view v-if="enableI18n" class="login-locale">
+        <ComLocaleSwitch mode="button" />
+      </view>
+
+      <view class="brand-section">
+        <view class="logo-wrapper">
+          <CustomImg src="logo.png" class="logo" />
+        </view>
+
+        <text class="main-title">
+          {{ t('app.name') }}
+        </text>
+
+        <text class="sub-title">
+          {{ t('app.slogan') }}
+        </text>
+      </view>
+
+      <view class="form-section">
+        <view class="input-wrapper">
+          <view class="input-container">
+            <wd-icon name="user" custom-class="input-icon" />
+            <input
+              v-model="form.username"
+              type="text"
+              :placeholder="t('login.usernameRequired')"
+              class="custom-input"
+              @blur="customBlurValidate('username')"
+              @confirm="login"
+            >
+          </view>
+        </view>
+
+        <view class="input-wrapper">
+          <view class="input-container">
+            <wd-icon name="lock" custom-class="input-icon" size="28rpx" color="#999" />
+            <input
+              v-model="form.password"
+              :type="showPassword ? 'text' : 'password'"
+              :placeholder="t('login.passwordPlaceholder')"
+              class="custom-input"
+              @blur="customBlurValidate('password')"
+              @confirm="login"
+            >
+            <wd-icon
+              :name="showPassword ? 'eye' : 'eye-invisible'"
+              custom-class="password-toggle"
+              size="28rpx"
+              color="#999"
+              @click="showPassword = !showPassword"
+            />
+          </view>
+        </view>
+
+        <view class="input-wrapper">
+          <view class="captcha-container">
+            <view class="captcha-input-container">
+              <wd-icon name="check-circle" custom-class="input-icon" />
+              <input
+                v-model="form.captchaCode"
+                type="text"
+                :placeholder="t('login.captchaRequired')"
+                class="custom-input captcha-input"
+                @blur="customBlurValidate('captchaCode')"
+                @confirm="login"
+              >
+            </view>
+
+            <view class="captcha-display" @click="getCode">
+              <image :src="codeUrl" class="captcha-img" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="button-section">
+        <wd-button
+          type="primary"
+          size="large"
+          block
+          custom-class="login-button"
+          :text="t('login.login')"
+          @click="login"
+        />
+      </view>
+    </view>
+  </AppShell>
+</template>
+
+<style lang="scss" scoped>
+.login-container {
+  min-height: 100%;
+  background: #1891ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 60rpx;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.login-locale {
+  position: absolute;
+  top: 40rpx;
+  right: 40rpx;
+  z-index: 10;
+}
+
+.brand-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 150rpx;
+}
+
+.logo-wrapper {
+  margin-bottom: 50rpx;
+}
+
+.logo {
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 50%;
+}
+
+.main-title {
+  font-size: 52rpx;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+  margin-bottom: 32rpx;
+  line-height: 1.4;
+}
+
+.sub-title {
+  font-size: 32rpx;
+  color: #ffffff;
+  text-align: center;
+}
+
+.form-section {
+  width: 90%;
+  margin-bottom: 60rpx;
+  margin-top: 80rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.input-wrapper {
+  margin-bottom: 40rpx;
+}
+
+.input-container {
+  position: relative;
+  height: 88rpx;
+  background: #ffffff;
+  border-radius: 5rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 30rpx;
+}
+
+.custom-input {
+  flex: 1;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 28rpx;
+  color: #333333;
+}
+
+.captcha-container {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.captcha-input-container {
+  flex: 1;
+  height: 88rpx;
+  background: #ffffff;
+  border-radius: 5rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 30rpx;
+  margin-right: 20rpx;
+}
+
+.captcha-input {
+  flex: 1;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 28rpx;
+  color: #333333;
+}
+
+.captcha-display {
+  flex: 1;
+  height: 88rpx;
+  border-radius: 0 20rpx 20rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.captcha-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 8rpx;
+}
+
+.button-section {
+  width: 90%;
+}
+</style>
+
+<style lang="scss">
+/* uni-app x / 样式隔离 2.0：不用 :deep，用 custom-class 全局样式 */
+.login-button {
+  background: #1d2569 !important;
+  border: none !important;
+  border-radius: 50rpx !important;
+  height: 92rpx !important;
+  font-size: 32rpx !important;
+  font-weight: bold !important;
+  color: #ffffff !important;
+}
+
+.input-icon {
+  color: #999999;
+  font-size: 28rpx;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+}
+
+.password-toggle {
+  color: #999999;
+  font-size: 28rpx;
+  margin-left: 20rpx;
+  flex-shrink: 0;
+}
+</style>

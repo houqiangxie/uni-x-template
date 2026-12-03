@@ -1,0 +1,23 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 6e8e102e7ac7a7a2a83c66fdc9fc24f9c3113db0..077e2910cfb5a0d01c38edcd8e9f03c5f637912f 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -131,7 +131,8 @@ function preflights(options) {
+ }
+ //#endregion
+ //#region src/transformers.ts
+-const AST_ID_RE = /\.(?:vue|[cm]?[jt]sx?)$/;
++// uni-app x 使用 .uvue；与 .vue 同走 Vue 模板 AST 改写
++const AST_ID_RE = /\.(?:u?vue|[cm]?[jt]sx?)$/;
+ function collectJsSpans(code, filename) {
+ 	const ast = parseSync(filename, code, { sourceType: "module" });
+ 	if (ast.errors?.length) throw new Error(`JS parse errors in ${filename}`);
+@@ -243,7 +244,7 @@ function transformerApplet(options = {}) {
+ 			const replacements = Array.from(matched).filter((i) => charTestReg.test(i)).filter((i) => !i.replace(/\[[^\]]*\]/g, "").includes("=")).filter((i) => !/[<>]/.test(i.replace(/\[[^\]]*\]/g, ""))).sort((a, b) => b.length - a.length);
+ 			const spans = AST_ID_RE.test(id) ? (() => {
+ 				try {
+-					return id.endsWith(".vue") ? collectVueSpans(source) : collectJsSpans(source, id);
++					return /\.u?vue(?:\?|$)/.test(id) ? collectVueSpans(source) : collectJsSpans(source, id);
+ 				} catch {
+ 					return [];
+ 				}

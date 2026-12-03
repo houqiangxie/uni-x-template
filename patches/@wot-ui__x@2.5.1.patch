@@ -1,0 +1,32 @@
+diff --git a/components/wd-form-item/wd-form-item.vue b/components/wd-form-item/wd-form-item.vue
+index 08f8a7a6ec5f32abe20a19527d29564b310d0f28..60556dfe7a6026c03f15741b37a4866ee6b38dc6 100644
+--- a/components/wd-form-item/wd-form-item.vue
++++ b/components/wd-form-item/wd-form-item.vue
+@@ -225,9 +225,18 @@ const placeholderStyle = computed(() =>
+ )
+ 
+ const errorMessageClasses = [theme.class('error-message-margin-top').value]
++/** 校验提示跟随 valueAlign，避免业务侧用 :deep / 后代选择器（蒸汽模式不支持） */
++const errorAlignItems = computed(() => {
++  const align = formItemValueAlign.value
++  if (align === 'right') return 'flex-end'
++  if (align === 'center') return 'center'
++  return 'flex-start'
++})
+ const errorBoxStyle = computed(() =>
+   styleToString({
+     'flex-direction': 'column',
++    'align-items': errorAlignItems.value,
++    'text-align': formItemValueAlign.value || 'left',
+     ...theme.style('error-message-margin-top').value
+   })
+ )
+@@ -238,6 +247,8 @@ const errorTextClasses = [
+ ]
+ const errorTextStyle = computed(() =>
+   styleToString({
++    width: '100%',
++    'text-align': formItemValueAlign.value || 'left',
+     ...theme.style('error-message-color').value,
+     ...theme.style('error-message-font-size').value,
+     ...theme.style('error-message-line-height').value

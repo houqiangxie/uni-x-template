@@ -1,0 +1,181 @@
+<script setup lang="ts">
+import type { TreeNodeModel } from '../common'
+import TreeNode from './TreeNode.uvue'
+
+defineOptions({
+  name: 'ComTreePanel',
+  // 蒸汽模式样式隔离 2.0：允许全局/页面 class 影响组件（替代旧 shared）
+  styleIsolation: 'app-and-page',
+  options: {
+    virtualHost: true,
+  },
+})
+
+const props = withDefaults(defineProps<{
+  nodes: TreeNodeModel[]
+  showSearch?: boolean
+  searchPlaceholder?: string
+  multiple?: boolean
+  allowCreate?: boolean
+  leafOnly?: boolean
+  checkStrictly?: boolean
+  loading?: boolean
+  emptyText?: string
+  valueKey?: string
+  labelKey?: string
+  childrenKey?: string
+  flat?: boolean
+  panelClass?: string
+}>(), {
+  nodes: () => [],
+  showSearch: false,
+  searchPlaceholder: '',
+  multiple: false,
+  allowCreate: false,
+  leafOnly: false,
+  checkStrictly: false,
+  loading: false,
+  emptyText: '',
+  valueKey: 'id',
+  labelKey: 'name',
+  childrenKey: 'children',
+  flat: false,
+  panelClass: '',
+})
+
+const emit = defineEmits<{
+  search: []
+  clear: []
+  'addCustom': []
+}>()
+
+const keyword = defineModel<string>('keyword', { default: '' })
+
+const { t } = useI18n()
+
+/** 内嵌模式：由 ComTree panel-class 传入 com-tree__inline-panel */
+const isInlinePanel = computed(() => String(props.panelClass || '').includes('com-tree__inline-panel'))
+
+function handleSearch() {
+  emit('search')
+}
+
+function handleClear() {
+  emit('clear')
+}
+</script>
+
+<template>
+  <view class="com-tree-panel" :class="panelClass">
+    <view v-if="showSearch" class="com-tree-panel__search">
+      <wd-search
+        v-model="keyword"
+        :placeholder="searchPlaceholder"
+        hide-cancel
+        custom-class="pop-search flex-1"
+        :placeholder-left="true"
+        @change="handleSearch"
+        @clear="handleClear"
+      />
+      <view
+        v-if="multiple && allowCreate"
+        class="com-tree-panel__create-btn mr-2"
+        @click="emit('addCustom')"
+      >
+        <text class="com-tree-panel__create-text">{{ t('common.add') }}</text>
+      </view>
+    </view>
+    <view class="overflow-hidden com-tree-panel__body px-2" :class="{ 'com-tree-panel__body--inline': isInlinePanel }">
+      <view v-if="loading" class="com-tree-panel__state" :class="{ 'com-tree-panel__state--inline': isInlinePanel }">
+        <text class="com-tree-panel__state-text">{{ t('common.loading') }}</text>
+      </view>
+      <view v-else-if="!nodes.length" class="com-tree-panel__state" :class="{ 'com-tree-panel__state--inline': isInlinePanel }">
+        <text class="com-tree-panel__state-text">{{ emptyText || t('comTree.empty') }}</text>
+      </view>
+      <scroll-view
+        v-else
+        class="com-tree-panel__scroll"
+        :class="{ 'com-tree-panel__scroll--inline': isInlinePanel }"
+        direction="vertical"
+        :show-scrollbar="true"
+        :style="{ height: isInlinePanel ? '400rpx' : '640rpx' }"
+      >
+        <TreeNode
+          v-for="item in nodes"
+          :key="item[valueKey]"
+          :node="item"
+          :multiple="multiple"
+          :leaf-only="leafOnly"
+          :check-strictly="checkStrictly"
+          :flat="flat"
+          :value-key="valueKey"
+          :label-key="labelKey"
+          :children-key="childrenKey"
+        />
+      </scroll-view>
+    </view>
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.com-tree-panel {
+  width: 100%;
+  overflow: hidden;
+
+  &__search {
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  &__create-btn {
+    padding: 10rpx;
+    flex-shrink: 0;
+  }
+
+  &__create-text {
+    color: #108EE9;
+    font-size: 28rpx;
+  }
+
+  &__scroll {
+    height: 640rpx;
+    min-height: 640rpx;
+    box-sizing: border-box;
+
+    &--inline {
+      height: 400rpx;
+      min-height: 400rpx;
+    }
+  }
+
+  &__state {
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    height: 640rpx;
+    min-height: 640rpx;
+    box-sizing: border-box;
+
+    &--inline {
+      height: 400rpx;
+      min-height: 400rpx;
+    }
+
+    &-text {
+      color: #999;
+      font-size: 28rpx;
+    }
+  }
+
+  &__body {
+    padding: 0;
+
+    &--inline {
+      padding: 20rpx 0;
+    }
+  }
+}
+</style>

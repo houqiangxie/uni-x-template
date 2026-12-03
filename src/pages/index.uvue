@@ -1,0 +1,175 @@
+<script setup lang="ts">
+import { appTitle, enableI18n } from '@/utils/config'
+
+defineUniPage({
+  title: '首页',
+  meta: {
+    showLeftButton: false,
+  },
+})
+
+const { t } = useI18n()
+const router = useRouter()
+const userStore = useUserStore()
+
+const isLoggedIn = computed(() => !!userStore.userInfo?.token)
+
+const demoEntries = [
+  { titleKey: 'home.formDemo', path: '/pages-test/pages/form-demo/index' },
+  { titleKey: 'home.chunkUploadDemo', path: '/pages-test/pages/chunk-upload-demo/index' },
+  { titleKey: 'home.uploadCenterDemo', path: '/pages-test/pages/upload-center-demo/index' },
+  { titleKey: 'home.comSelectDemo', path: '/pages-test/pages/com-select-demo/index' },
+  { titleKey: 'home.chartDemo', path: '/pages-test/pages/chart-demo/index' },
+  { titleKey: 'home.daDropdownDemo', path: '/pages-test/pages/da-dropdown-demo/index' },
+] as const
+
+function goLogin() {
+  router.push({ path: '/pages/login/index' })
+}
+
+function goDemo(path: string) {
+  router.push({ path })
+}
+
+async function handleLogout() {
+  uni.showModal({
+    title: t('common.tip'),
+    content: t('common.logoutConfirm'),
+    success: async (res) => {
+      if (!res.confirm)
+        return
+      await userStore.logout()
+        try {
+          await doUserLogout()
+        }
+        catch { /* 登出接口失败也清本地态 */ }
+        uni.removeStorageSync('user')
+        abortAllRequests()
+      uni.showToast({ title: t('common.logoutSuccess'), icon: 'success' })
+    },
+  })
+}
+</script>
+
+<template>
+  <AppShell>
+    <scroll-view class="home" direction="vertical" :show-scrollbar="false">
+      <view class="home-header">
+        <text class="home-title">
+          {{ appTitle || t('app.name') }}
+        </text>
+        <text class="home-slogan">
+          {{ t('app.slogan') }}
+        </text>
+      </view>
+
+      <view v-if="enableI18n" class="home-card">
+        <ComLocaleSwitch />
+      </view>
+
+      <view class="home-card home-info">
+        <text class="home-info__label">
+          {{ t('home.welcome') }}
+        </text>
+        <text v-if="isLoggedIn" class="home-info__value">
+          {{ userStore.userInfo?.info?.username || userStore.userInfo?.info?.nickName || t('home.loggedIn') }}
+        </text>
+        <text v-else class="home-info__value home-info__value--muted">
+          {{ t('home.notLoggedIn') }}
+        </text>
+      </view>
+
+      <view class="home-card home-demos">
+        <text class="home-demos__title">
+          {{ t('home.demos') }}
+        </text>
+        <wd-cell
+          v-for="item in demoEntries"
+          :key="item.path"
+          :title="t(item.titleKey)"
+          is-link
+          @click="goDemo(item.path)"
+        />
+      </view>
+
+      <view class="home-actions">
+        <wd-button v-if="!isLoggedIn" type="primary" block :text="t('login.login')" @click="goLogin" />
+        <wd-button v-else block :text="t('common.logout')" @click="handleLogout" />
+      </view>
+    </scroll-view>
+  </AppShell>
+</template>
+
+<style lang="scss" scoped>
+.home {
+  height: 100%;
+  padding: 32rpx;
+  background: #f5f7fa;
+  box-sizing: border-box;
+}
+
+.home-header {
+  margin-bottom: 32rpx;
+  padding: 48rpx 16rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.home-title {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #1d2129;
+}
+
+.home-slogan {
+  margin-top: 16rpx;
+  font-size: 28rpx;
+  color: #86909c;
+}
+
+.home-card {
+  margin-bottom: 24rpx;
+  overflow: hidden;
+  border-radius: 16rpx;
+}
+
+.home-info {
+  padding: 32rpx;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+
+  &__label {
+    margin-bottom: 12rpx;
+    font-size: 24rpx;
+    color: #86909c;
+  }
+
+  &__value {
+    font-size: 30rpx;
+    color: #1d2129;
+
+    &--muted {
+      color: #86909c;
+    }
+  }
+}
+
+.home-demos {
+  overflow: hidden;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+
+  &__title {
+    padding: 24rpx 32rpx 8rpx;
+    font-size: 24rpx;
+    color: #86909c;
+  }
+}
+
+.home-actions {
+  margin-top: 48rpx;
+}
+</style>

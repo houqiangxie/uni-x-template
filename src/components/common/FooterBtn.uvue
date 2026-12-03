@@ -1,0 +1,65 @@
+<template>
+  <!-- 蒸汽模式：按 type / variant 拼 footer-box BEM，页面不必手写 custom-class -->
+  <wd-button
+    :type="buttonType"
+    :variant="variant"
+    :size="size"
+    :disabled="disabled"
+    :loading="loading"
+    :block="block"
+    :text="text"
+    :custom-class="rootClass"
+    @click="onClick"
+  />
+</template>
+
+<script setup lang="ts">
+import type { ButtonSize, ButtonType, ButtonVariant } from '@wot-ui/x/components/wd-button/types'
+
+const props = withDefaults(defineProps<{
+  type?: ButtonType | 'default' | string
+  variant?: ButtonVariant | string
+  size?: ButtonSize | string
+  disabled?: boolean
+  loading?: boolean
+  block?: boolean
+  text?: string
+  customClass?: string
+}>(), {
+  type: 'default',
+  variant: 'base',
+  size: 'medium',
+  disabled: false,
+  loading: false,
+  block: false,
+  text: '',
+  customClass: '',
+})
+
+const emit = defineEmits<{
+  click: [event: any]
+}>()
+
+const isPrimaryFill = computed(() => props.type === 'primary' && props.variant !== 'plain' && props.variant !== 'text')
+
+const buttonType = computed(() => {
+  if (!props.type || props.type === 'default')
+    return undefined
+  return props.type as ButtonType
+})
+
+const rootClass = computed(() => {
+  const classes = ['footer-box__btn']
+  if (isPrimaryFill.value)
+    classes.push('footer-box__btn--primary')
+  else
+    classes.push('footer-box__btn--plain')
+  if (props.customClass)
+    classes.push(props.customClass)
+  return classes.join(' ')
+})
+
+function onClick(event: any) {
+  emit('click', event)
+}
+</script>

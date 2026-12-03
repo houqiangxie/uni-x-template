@@ -1,0 +1,60 @@
+<template>
+  <scroll-view
+    direction="vertical"
+    :show-scrollbar="true"
+    :style="customStyle"
+    :class="customClass"
+    @scrolltolower="handleScrolltolower"
+  >
+    <template v-if="list?.length">
+      <template v-if="paginate">
+        <wd-card v-for="(item, index) in list" :key="item[rowKey] || index" custom-class="imp-p-3">
+          <slot :item="item" :index="index" />
+        </wd-card>
+      </template>
+      <slot v-else />
+    </template>
+    <empty v-else />
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+defineOptions({
+  inheritAttrs: false,
+  // 蒸汽模式样式隔离 2.0：允许全局/页面 class 影响组件（替代旧 shared）
+  styleIsolation: 'app-and-page',
+  options: {
+    virtualHost: true,
+  },
+})
+
+const props = defineProps({
+  list: {
+    type: Array,
+    default: () => [],
+  },
+  customStyle: {
+    type: Object,
+    default: () => ({}),
+  },
+  customClass: {
+    type: String,
+    default: '',
+  },
+  rowKey: {
+    type: String,
+    default: 'id',
+  },
+  paginate: {
+    type: Boolean,
+    default: true,
+  },
+})
+
+const emits = defineEmits(['scrolltolower'])
+
+function handleScrolltolower() {
+  if (props.paginate)
+    emits('scrolltolower')
+}
+</script>

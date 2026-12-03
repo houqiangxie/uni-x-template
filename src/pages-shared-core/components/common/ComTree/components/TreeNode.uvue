@@ -1,0 +1,314 @@
+<script setup lang="ts">
+import type { TreeNodeModel } from '../common'
+import {
+  TreeCheckStatus,
+  isTreeNodeExpandable,
+  isTreeNodeLeaf,
+  setChildCheckStatus,
+  setParentCheckStatus,
+  useComTreeContext,
+} from '../common'
+// 小程序递归组件需显式自引用
+import TreeNode from './TreeNode.uvue'
+
+defineOptions({
+  name: 'TreeNode',
+  // 蒸汽模式样式隔离 2.0：允许全局/页面 class 影响组件（替代旧 shared）
+  styleIsolation: 'app-and-page',
+  options: {
+    virtualHost: true,
+  },
+})
+
+const props = withDefaults(defineProps<{
+  node: TreeNodeModel
+  multiple?: boolean
+  leafOnly?: boolean
+  checkStrictly?: boolean
+  flat?: boolean
+  valueKey?: string
+  labelKey?: string
+  childrenKey?: string
+}>(), {
+  multiple: false,
+  leafOnly: false,
+  checkStrictly: false,
+  flat: false,
+  valueKey: 'id',
+  labelKey: 'name',
+  childrenKey: 'children',
+})
+
+const {
+  treeFlat,
+  submit,
+  popup,
+  clearCustomNodes,
+  lazy,
+  isLeafKey,
+  childrenKey,
+  loadNode,
+  getParentNode,
+} = useComTreeContext()
+
+const resolvedChildrenKey = computed(() => props.childrenKey || childrenKey.value)
+const resolvedIsLeafKey = computed(() => isLeafKey.value)
+
+const children = computed(() => props.node[resolvedChildrenKey.value] as TreeNodeModel[] | undefined)
+const isExpandable = computed(() => isTreeNodeExpandable(
+  props.node,
+  resolvedChildrenKey.value,
+  resolvedIsLeafKey.value,
+  lazy.value,
+))
+const isLeaf = computed(() => isTreeNodeLeaf(
+  props.node,
+  resolvedChildrenKey.value,
+  resolvedIsLeafKey.value,
+  lazy.value,
+))
+
+async function toggleExpand() {
+  if (!props.node.isShowChild && lazy.value && !props.node.loaded && !children.value?.length)
+    await loadNode(props.node)
+
+  props.node.isShowChild = !props.node.isShowChild
+}
+
+function isCheckedStyle(node: TreeNodeModel) {
+  if (node.checkStatus === TreeCheckStatus.Checked)
+    return true
+  return !props.checkStrictly && node.checkStatus === TreeCheckStatus.Indeterminate
+}
+
+function handleSelect(node: TreeNodeModel) {
+  if (node.disabled)
+    return
+
+  if (props.leafOnly && isExpandable.value && !isLeaf.value) {
+    toggleExpand()
+    return
+  }
+
+  if (props.multiple) {
+    if (props.checkStrictly) {
+      node.checkStatus = node.checkStatus === TreeCheckStatus.Checked
+        ? TreeCheckStatus.Unchecked
+        : TreeCheckStatus.Checked
+      return
+    }
+
+    node.checkStatus = node.checkStatus === TreeCheckStatus.Unchecked
+      ? TreeCheckStatus.Checked
+      : node.checkStatus === TreeCheckStatus.Indeterminate
+        ? TreeCheckStatus.Checked
+        : TreeCheckStatus.Unchecked
+
+    setChildCheckStatus(node, node.checkStatus, resolvedChildrenKey.value)
+    setParentCheckStatus(node, resolvedChildrenKey.value, getParentNode)
+    return
+  }
+
+  if (node.checkStatus === TreeCheckStatus.Unchecked) {
+    node.checkStatus = TreeCheckStatus.Checked
+    treeFlat.value.forEach((item) => {
+      if (item[props.valueKey] !== node[props.valueKey])
+        item.checkStatus = TreeCheckStatus.Unchecked
+    })
+    clearCustomNodes()
+  }
+
+  if (!popup.value)
+    submit()
+}
+</script>
+
+<template>
+  <view v-if="isExpandable" class="com-tree-node">
+    <view
+      class="com-tree-node__row"
+      :style="{ paddingLeft: `${28 * ((node.level ?? 1) - 1)}rpx` }"
+    >
+      <view
+        class="com-tree-node__expand"
+        @click.stop="toggleExpand"
+      >
+        <view v-if="node.loading" class="com-tree-node__loading" />
+        <view
+          v-else
+          class="com-tree-node__arrow"
+          :class="{ 'com-tree-node__arrow--collapsed': !node.isShowChild }"
+        />
+      </view>
+      <text class="com-tree-node__label" @click.stop="toggleExpand">
+        {{ node[labelKey] }}
+      </text>
+      <view
+        v-if="!leafOnly"
+        class="com-tree-node__check"
+        :class="[
+          multiple ? '' : 'com-tree-node__check--radio',
+          isCheckedStyle(node) ? 'com-tree-node__check--checked' : '',
+          node.disabled ? 'com-tree-node__check--disabled' : '',
+        ]"
+        @click.stop="handleSelect(node)"
+      >
+        <view
+          v-if="!checkStrictly && node.checkStatus === TreeCheckStatus.Indeterminate"
+          class="com-tree-node__minus"
+        />
+        <wd-icon
+          v-else-if="node.checkStatus === TreeCheckStatus.Checked"
+          name="check"
+          size="12px"
+          color="#ffffff"
+        />
+      </view>
+    </view>
+    <view v-if="node.isShowChild" class="com-tree-node__children">
+      <TreeNode
+        v-for="child in children"
+        :key="child[valueKey]"
+        :node="child"
+        :multiple="multiple"
+        :leaf-only="leafOnly"
+        :check-strictly="checkStrictly"
+        :flat="flat"
+        :value-key="valueKey"
+        :label-key="labelKey"
+        :children-key="resolvedChildrenKey"
+      />
+    </view>
+  </view>
+  <view v-else class="com-tree-node">
+    <view
+      class="com-tree-node__row"
+      :class="flat ? 'imp-pl-0' : ''"
+      :style="{ paddingLeft: `${28 * ((node.level ?? 1) - 1)}rpx` }"
+    >
+      <view v-if="!flat" class="com-tree-node__expand com-tree-node__expand--placeholder" />
+      <text class="com-tree-node__label" @click.stop="handleSelect(node)">
+        {{ node[labelKey] }}
+      </text>
+      <view
+        class="com-tree-node__check"
+        :class="[
+          multiple ? '' : 'com-tree-node__check--radio',
+          isCheckedStyle(node) ? 'com-tree-node__check--checked' : '',
+          node.disabled ? 'com-tree-node__check--disabled' : '',
+        ]"
+        @click.stop="handleSelect(node)"
+      >
+        <view
+          v-if="!checkStrictly && node.checkStatus === TreeCheckStatus.Indeterminate"
+          class="com-tree-node__minus"
+        />
+        <wd-icon
+          v-else-if="node.checkStatus === TreeCheckStatus.Checked"
+          name="check"
+          size="12px"
+          color="#ffffff"
+        />
+      </view>
+    </view>
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.com-tree-node {
+  /* uni-app 默认 uni-view 为 column，节点行必须强制 row，否则箭头/文案/勾选竖排错乱 */
+  &__row {
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 4px 8px 0;
+    box-sizing: border-box;
+  }
+
+  &__expand {
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-right: 2px;
+    flex-shrink: 0;
+  }
+
+  &__arrow {
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 5px 4px 0;
+    border-color: #c2ccda transparent transparent transparent;
+    transition: transform 0.15s ease;
+  }
+
+  &__arrow--collapsed {
+    transform: rotate(-90deg);
+  }
+
+  &__loading {
+    width: 12px;
+    height: 12px;
+    border: 1px solid #c0c4cc;
+    border-top-color: #108ee9;
+    border-radius: 50%;
+    animation: com-tree-spin 0.8s linear infinite;
+  }
+
+  &__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    color: #333;
+    font-size: 14px;
+    line-height: 20px;
+    padding-right: 8px;
+  }
+
+  &__check {
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid #c8c9cc;
+    border-radius: 3px;
+    margin-left: auto;
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+
+  &__check--radio {
+    border-radius: 50%;
+  }
+
+  &__check--checked {
+    background-color: #108ee9;
+    border-color: #108ee9;
+  }
+
+  &__check--disabled {
+    background-color: #ebedf0 !important;
+    border-color: #e0e0e0;
+  }
+
+  &__minus {
+    width: 8px;
+    height: 2px;
+    background-color: #fff;
+    border-radius: 1px;
+  }
+}
+
+@keyframes com-tree-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

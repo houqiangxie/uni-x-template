@@ -1,0 +1,33 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+.DS_Store
+dist
+*.local
+
+# 本地环境变量（保留 .env.example）
+.env
+.env.*
+!.env.example
+
+# Editor directories and files
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.screenshots
+
+# pages config
+#pages.json
+
+auto-imports.d.ts
+components.d.ts

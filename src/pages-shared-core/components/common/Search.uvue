@@ -1,0 +1,118 @@
+<template>
+  <view class="relative flex items-center search-boxs gap-2" :class="{ 'search-boxs--flush': flush }">
+    <slot name="left" />
+    <wd-search
+      v-model="keyword"
+      :placeholder="placeholder"
+      hide-cancel
+      placeholder-left
+      :custom-class="searchCustomClass"
+      @blur="blur"
+      @focus="focus"
+      @search="search"
+      @clear="search"
+      @change="change"
+    >
+      <template #input-suffix>
+        <view v-if="showSearchBth" class="search-btn" @click="search">
+          <text class="search-btn__text">{{ searchBtnText }}</text>
+        </view>
+      </template>
+    </wd-search>
+    <slot />
+  </view>
+</template>
+
+<script setup lang="ts">
+defineOptions({
+  // 蒸汽模式样式隔离 2.0：允许全局/页面 class 影响组件（替代旧 shared）
+  styleIsolation: 'app-and-page',
+  options: {
+    virtualHost: true,
+  },
+})
+
+const props = defineProps({
+  showSearchBth: {
+    type: Boolean,
+    default: false,
+  },
+  placeholder: {
+    type: String,
+    default: '请输入关键词查询',
+  },
+  searchBthText: {
+    type: String,
+    default: '搜索',
+  },
+  /** 嵌入下拉等容器时去掉外边距并铺满 */
+  flush: {
+    type: Boolean,
+    default: false,
+  },
+  customClass: {
+    type: String,
+    default: '',
+  },
+})
+const emit = defineEmits(['search', 'change', 'blur', 'focus'])
+const keyword = defineModel()
+
+const searchCustomClass = computed(() =>
+  ['w-full imp-p-0 rounded-50', props.customClass].filter(Boolean).join(' '),
+)
+
+function search() {
+  emit('search', keyword.value)
+}
+function change() {
+  nextTick(() => {
+    emit('change', keyword.value)
+  })
+}
+function blur() {
+  emit('blur', keyword.value)
+}
+function focus() {
+  emit('focus', keyword.value)
+}
+const searchBtnText = computed(() => props.searchBthText)
+</script>
+
+<style lang="scss" scoped>
+.search-boxs {
+  --wot-search-input-height: 30px;
+  --wot-search-bg: #ddeffd;
+  --wot-search-plain-block-bg: #ddeffd;
+  --wot-search-input-bg: #ddeffd;
+  --wot-search-input-padding: 0 10px 0 25px;
+  --wot-fs-content: 12px;
+  --wot-search-cancel-color: #999;
+  margin-left: 24rpx;
+  margin-right: 24rpx;
+  width: auto;
+
+  &--flush {
+    width: 100%;
+    margin: 0;
+  }
+}
+
+.search-btn {
+  width: 60px;
+  height: 24px;
+  background: linear-gradient(151deg, var(--color-primary-to) 0%, var(--color-primary-from) 100%);
+  border-radius: 100rpx 100rpx 100rpx 100rpx;
+  align-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &__text {
+    color: #fff;
+    font-size: 14px;
+    line-height: 24px;
+    text-align: center;
+  }
+}
+</style>

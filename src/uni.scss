@@ -1,0 +1,7 @@
+// 主题色（与 src/utils/theme.ts 保持一致）
+$color-theme: #2d8cf0 !default;
+$color-primary-from: #1e88e5 !default;
+$color-primary-to: #27b5ff !default;
+
+// 静态资源远程 URL 前缀（可由 VITE_STATIC_PREFIX / 构建 additionalData 覆盖）
+$base-url: '/wxStaticFile/static/' !default;

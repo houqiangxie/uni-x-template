@@ -1,0 +1,37 @@
+packages:
+  - '.'
+
+# pnpm 11+: hoist settings live here (`.npmrc` no longer applies them)
+shamefullyHoist: true
+publicHoistPattern:
+  - '@vue*'
+  - 'vue-demi'
+  - '@dcloudio/*'
+  - '@wot-ui/*'
+  - '@intlify*'
+
+allowBuilds:
+  '@parcel/watcher': true
+  core-js: true
+  core-js-pure: true
+  esbuild: true
+  json-editor-vue: true
+  sharp: false
+  simple-git-hooks: false
+  vue-demi: true
+
+minimumReleaseAgeExclude:
+  - '@wot-ui/x@2.5.1'
+
+overrides:
+  '@intlify/core-base': 9.1.9
+  '@intlify/devtools-if': 9.1.9
+  '@intlify/message-compiler': 9.1.9
+  '@intlify/message-resolver': 9.1.9
+  '@intlify/runtime': 9.1.9
+  '@intlify/shared': 9.1.9
+  '@intlify/vue-devtools': 9.1.9
+
+patchedDependencies:
+  '@unocss-applet/preset-applet@0.16.2': patches/@unocss-applet__preset-applet@0.16.2.patch
+  '@wot-ui/x@2.5.1': patches/@wot-ui__x@2.5.1.patch

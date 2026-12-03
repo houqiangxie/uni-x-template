@@ -1,0 +1,80 @@
+// $base-url 可由 App 入口 @use with (...) 或 vite additionalData 覆盖
+$base-url: '/wxStaticFile/static/' !default;
+@use '../uni.scss' as u with ($base-url: $base-url);
+
+page,
+root-portal {
+  box-sizing: border-box;
+  height: 100%;
+  font-size: 14px;
+  --color-theme: #{u.$color-theme};
+  --color-primary-from: #{u.$color-primary-from};
+  --color-primary-to: #{u.$color-primary-to};
+}
+.border-box {
+  box-sizing: border-box;
+}
+.app {
+  height: 100%;
+  color: #000000;
+  font-family: sans-serif;
+  font-size: 14px;
+  /* 微信小程序不支持 ::-webkit-scrollbar，overflow:auto 会露出原生滚动条 */
+  overflow: hidden;
+  // background: url($base-url + 'bg.png') no-repeat top left/100% #{u.$color-theme};
+}
+.dark {
+  color: #ffffff;
+  background: #121212;
+}
+
+.page-ct {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+/* 蒸汽模式仅支持简单 class / 分组选择器，不用后代选择器 */
+/* 底部按钮：优先用 FooterBtn；或给 wd-button 挂 footer-box__btn / --primary / --plain */
+.footer-box {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24rpx;
+  background-color: #fff;
+  gap: 30rpx;
+
+  &.bg-tp {
+    background-color: transparent;
+    padding-top: 0;
+  }
+
+  &__btn {
+    flex: 1 !important;
+    margin-top: 0 !important;
+
+    &--primary {
+      background: linear-gradient(90deg, var(--color-primary-from) 0%, var(--color-primary-to) 100%) !important;
+    }
+
+    &--plain {
+      background: none !important;
+    }
+  }
+}
+
+.input-placeholder,
+.uni-textarea-placeholder,
+.date-box__placeholder,
+.textarea-placeholder {
+  color: #c0c4cc !important;
+  font-size: 14px !important;
+}
+
+.uni-input-input,
+.date-box__text {
+  color: #333 !important;
+  font-size: 14px !important;
+}
