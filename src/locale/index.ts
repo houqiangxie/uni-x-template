@@ -3,6 +3,7 @@ import { enableI18n } from '@/utils/config'
 import { isApp, isMp } from '@/utils/platform'
 import { getCachedSystemInfo } from '@/utils/system-info'
 import { fetchAllLocaleMessages } from './load-messages'
+import { syncUiLocale } from './sync-ui-locale'
 import enUS from './en-US'
 import zhCN from './zh-CN'
 import {
@@ -162,11 +163,12 @@ export function getInitialLocale(): LocaleType {
   }
 }
 
-/** 切换语言（启动时已加载全部语言包，同步切换） */
+/** 切换语言（启动时已加载全部语言包，同步切换；同时对齐 Wot UI 文案） */
 export function switchLocale(target: LocaleType): boolean {
   if (!loadedLocales.has(target))
     return false
   locale.value = target
+  syncUiLocale(target)
   return true
 }
 
