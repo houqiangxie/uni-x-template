@@ -99,6 +99,8 @@
       <Search
         v-model="item.value"
         v-bind="componentProps"
+        flush
+        :is-filter-search="true"
         class="search-boxss search-boxss--flush rounded-12"
       />
     </view>

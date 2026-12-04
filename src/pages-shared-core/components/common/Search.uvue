@@ -1,5 +1,8 @@
 <template>
-  <view class="relative flex items-center search-boxs gap-2" :class="{ 'search-boxs--flush': flush }">
+  <view
+    class="relative flex items-center search-boxs gap-2"
+    :class="{ 'search-boxs--flush': flush, 'search-boxs--filter': isFilterSearch }"
+  >
     <slot name="left" />
     <wd-search
       v-model="keyword"
@@ -50,6 +53,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  /** 筛选面板内搜索：灰色主题 */
+  isFilterSearch: {
+    type: Boolean,
+    default: false,
+  },
   customClass: {
     type: String,
     default: '',
@@ -82,9 +90,10 @@ const searchBtnText = computed(() => props.searchBthText)
 <style lang="scss" scoped>
 .search-boxs {
   --wot-search-input-height: 30px;
-  --wot-search-bg: #ddeffd;
-  --wot-search-plain-block-bg: #ddeffd;
-  --wot-search-input-bg: #ddeffd;
+  --wot-search-bg: #e3f5fe;
+  --wot-search-plain-bg: #e3f5fe;
+  --wot-search-plain-block-bg: #e3f5fe;
+  --wot-search-input-bg: #e3f5fe;
   --wot-search-input-padding: 0 10px 0 25px;
   --wot-fs-content: 12px;
   --wot-search-cancel-color: #999;
@@ -95,6 +104,13 @@ const searchBtnText = computed(() => props.searchBthText)
   &--flush {
     width: 100%;
     margin: 0;
+  }
+
+  &--filter {
+    --wot-search-bg: #f5f5f5;
+    --wot-search-plain-bg: #f5f5f5;
+    --wot-search-plain-block-bg: #f5f5f5;
+    --wot-search-input-bg: #f5f5f5;
   }
 }
 

@@ -220,13 +220,16 @@ const queryParams = ref<Record<string, unknown>>({
   priority: '',
   tags: [],
   amountRange: ['', ''],
-  filter: {},
+  // filter 子字段扁平写入 model（与 H5 一致）
+  source: '',
+  level: null,
+  subType: '',
 })
 
 const lastConfirm = ref<Record<string, unknown> | null>(null)
 
-function handleConfirm(partial: Record<string, unknown>) {
-  lastConfirm.value = partial
+function handleConfirm(partial: Record<string, unknown>, modelValue?: Record<string, unknown>) {
+  lastConfirm.value = modelValue || partial
 }
 
 function toggleRegion() {
@@ -247,7 +250,9 @@ function resetParams() {
     priority: '',
     tags: [],
     amountRange: ['', ''],
-    filter: {},
+    source: '',
+    level: null,
+    subType: '',
   }
   lastConfirm.value = null
 }

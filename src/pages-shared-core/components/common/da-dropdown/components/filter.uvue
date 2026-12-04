@@ -45,7 +45,8 @@ function handleConfirm() {
     return
   }
   const result = buildFilterResult(filterList.value)
-  emit('success', { [menuProp]: result }, result, props.dropdownIndex)
+  // 扁平字段直接回传，配合 index 的 getMenuValue Object.assign(filter.value)
+  emit('success', result, result, props.dropdownIndex)
 }
 watch(
   () => props.dropdownItem?.options,

@@ -506,8 +506,15 @@ export function computeMenuActived(item) {
       return item.value === true
     case 'sort':
       return item.value === 'asc' || item.value === 'desc'
-    case 'filter':
+    case 'filter': {
+      if (Array.isArray(item.options)) {
+        const values = item.value && typeof item.value === 'object' && !Array.isArray(item.value)
+          ? item.value
+          : {}
+        return item.options.some(option => !option.hidden && hasFilterValue(option.type, values[option.prop]))
+      }
       return !isEmptyObject(item.value)
+    }
     case 'picker':
       return !!item.value?.length
     case 'daterange':
