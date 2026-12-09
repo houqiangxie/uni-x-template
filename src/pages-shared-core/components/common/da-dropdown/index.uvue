@@ -4,6 +4,7 @@
       class="da-dropdown-header flex justify-between gap-2"
       :class="{
         'flex-col': !(hasSearch && visibleMenuItems.length <= 1),
+        'da-dropdown-header--search-only': isSearchOnly,
         'da-dropdown-header--search-single': isSingleMenuWithSearch,
         'da-dropdown-header--search-stacked': isStackedSearchMenu,
       }"
@@ -13,6 +14,7 @@
         class="da-dropdown-search"
         :class="{
           'da-dropdown-search--fixed': fixedTop,
+          'da-dropdown-search--only': isSearchOnly,
           'da-dropdown-search--single': isSingleMenuWithSearch,
           'da-dropdown-search--stacked': isStackedSearchMenu,
         }"
@@ -26,12 +28,13 @@
           @change="handleSearch"
         />
       </view>
-      <!-- 菜单（项多时可横向滚动） -->
+      <!-- 菜单（项多时可横向滚动）；仅搜索时不渲染，避免占位影响铺满 -->
       <scroll-view
+        v-if="visibleMenuItems.length"
         class="da-dropdown-menu"
         :class="{
           'da-dropdown-menu--fixed': fixedTop,
-          'da-dropdown-menu--fixed-with-search': fixedTop && hasSearch,
+          'da-dropdown-menu--fixed-with-search': fixedTop && isStackedSearchMenu,
           'da-dropdown-menu--search-single': isSingleMenuWithSearch,
           'da-dropdown-menu--search-stacked': isStackedSearchMenu,
         }"
@@ -89,9 +92,9 @@
       :class="{
         'da-dropdown-content--show': isShow,
         'da-dropdown-content--visible': isVisible,
-        'da-dropdown-content--has-search': hasSearch && !fixedTop,
+        'da-dropdown-content--has-search': isStackedSearchMenu && !fixedTop,
         'da-dropdown-content--fixed': fixedTop,
-        'da-dropdown-content--fixed-with-search': fixedTop && hasSearch,
+        'da-dropdown-content--fixed-with-search': fixedTop && isStackedSearchMenu,
       }"
     >
       <view class="da-dropdown-content-popup" :class="isShow ? 'da-dropdown-content-popup--show' : ''">
@@ -147,7 +150,7 @@
         @touchmove.stop.prevent="handleMove"
       />
     </view>
-    <view v-if="fixedTop" class="da-dropdown--blank" :class="{ 'da-dropdown--blank-with-search': hasSearch }" />
+    <view v-if="fixedTop" class="da-dropdown--blank" :class="{ 'da-dropdown--blank-with-search': isStackedSearchMenu }" />
   </view>
 </template>
 
@@ -233,6 +236,7 @@ const hasSearch = ref(false)
 const searchItem = ref<RuntimeMenuItem | null>(null)
 const searchComponentProps = computed(() => searchItem.value?.componentProps || searchItem.value?.componentProp || {})
 const visibleMenuItems = computed(() => menuList.value.filter(item => !item.hidden && item.type !== 'search'))
+const isSearchOnly = computed(() => hasSearch.value && visibleMenuItems.value.length === 0)
 const isSingleMenuWithSearch = computed(() => hasSearch.value && visibleMenuItems.value.length === 1)
 const isStackedSearchMenu = computed(() => hasSearch.value && visibleMenuItems.value.length > 1)
 const singleMenuWidth = ref<number | null>(null)
@@ -281,7 +285,9 @@ async function updatePopTop() {
   if (props.fixedTop)
     return
   try {
-    const rect = await getRect('.da-dropdown-menu', false, instance?.proxy)
+    // 仅搜索时无菜单节点，改量 header；有菜单时以菜单底边为准
+    const selector = isSearchOnly.value ? '.da-dropdown-header' : '.da-dropdown-menu'
+    const rect = await getRect(selector, false, instance?.proxy)
     popTop.value = ((rect?.top ?? 0) + (rect?.height ?? 0)) || 90
   }
   catch {
@@ -824,12 +830,23 @@ onBeforeUnmount(() => {
       top: calc(var(--window-top, 0px) + var(--dropdown-fixed-top, 0px));
       right: 0;
       left: 0;
+      width: 100%;
       max-width: 1190px;
       margin: auto;
     }
 
+    /* 仅搜索：搜索框横向铺满，去掉 block 右边距 */
+    &--only {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 100%;
+      --wot-search-block-margin-right: 0;
+    }
+
     &--single {
+      flex: 1 1 auto;
       width: auto;
+      min-width: 0;
       padding-left: 0;
       padding-right: 0;
     }
@@ -842,6 +859,10 @@ onBeforeUnmount(() => {
 
   &-header {
     width: 100%;
+
+    &--search-only {
+      gap: 0;
+    }
 
     &--search-single {
       box-sizing: border-box;
