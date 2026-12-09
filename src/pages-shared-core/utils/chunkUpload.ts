@@ -1,15 +1,9 @@
 /**
  * 大文件分片上传（H5 / 微信小程序 / APP 统一实现）
- * - 跨平台文件系统
  * - 本地持久化（队列 + 文件本体）
  * - 分片读取与上传、断点续传、失败重试、暂停/继续
  */
 import { md5, md5ArrayBuffer } from '@/utils/md5'
-
-// ---------------------------------------------------------------------------
-// 跨平台文件系统
-// uni-app x / 小程序统一走 getFileSystemManager（不再使用 plus.io）
-// ---------------------------------------------------------------------------
 
 function toArrayBuffer(data) {
   if (!data)
@@ -30,55 +24,12 @@ function toArrayBuffer(data) {
   return data
 }
 
-function getNativeFileSystemManager() {
-  try {
-    // #ifdef MP-WEIXIN
-    if (typeof wx !== 'undefined' && typeof wx.getFileSystemManager === 'function')
-      return wx.getFileSystemManager()
-    // #endif
-    // #ifdef MP-ALIPAY
-    if (typeof my !== 'undefined' && typeof my.getFileSystemManager === 'function')
-      return my.getFileSystemManager()
-    // #endif
-    // #ifdef MP-BAIDU
-    if (typeof swan !== 'undefined' && typeof swan.getFileSystemManager === 'function')
-      return swan.getFileSystemManager()
-    // #endif
-    // #ifdef MP-TOUTIAO
-    if (typeof tt !== 'undefined' && typeof tt.getFileSystemManager === 'function')
-      return tt.getFileSystemManager()
-    // #endif
-    // #ifdef MP-QQ
-    if (typeof qq !== 'undefined' && typeof qq.getFileSystemManager === 'function')
-      return qq.getFileSystemManager()
-    // #endif
-  }
-  catch {
-    // 原生 API 异常时回退 uni
-  }
-
-  // App / uni-app x，以及小程序原生 API 不可用时的兜底
-  try {
-    if (typeof uni !== 'undefined' && typeof uni.getFileSystemManager === 'function')
-      return uni.getFileSystemManager()
-  }
-  catch {
-    return null
-  }
-  return null
-}
-
-function getFileSystemManager() {
-  return getNativeFileSystemManager()
-}
-
 // ---------------------------------------------------------------------------
 // 本地持久化（队列 + 文件本体）
 // H5：IndexedDB 存 Blob；小程序 / App：复制到用户目录
 // ---------------------------------------------------------------------------
 
-export const QUEUE_SESSION_PREFIX = 'chunk_upload_session_'
-
+const QUEUE_SESSION_PREFIX = 'chunk_upload_session_'
 const IDB_NAME = 'uni_chunk_upload'
 const IDB_VERSION = 1
 const IDB_STORE = 'files'
@@ -87,70 +38,58 @@ function getQueueSessionKey(sessionId) {
   return `${QUEUE_SESSION_PREFIX}${sessionId || 'default'}`
 }
 
-export function saveQueueSession(sessionId, items) {
+const QUEUE_PERSIST_KEYS = [
+  'uid', 'name', 'fileName', 'size', 'path', 'persistPath', 'storeType',
+  'status', 'progress', 'hash', 'uploadId', 'fileId', 'filePath', 'fileUrl', 'error',
+]
+
+function storageGet(key, fallback = null) {
   try {
-    const payload = (items || []).map(item => ({
-      uid: item.uid,
-      name: item.name,
-      fileName: item.fileName,
-      size: item.size,
-      path: item.path,
-      persistPath: item.persistPath,
-      storeType: item.storeType,
-      status: item.status,
-      progress: item.progress,
-      hash: item.hash,
-      uploadId: item.uploadId,
-      fileId: item.fileId,
-      filePath: item.filePath,
-      fileUrl: item.fileUrl,
-      error: item.error,
-    }))
-    uni.setStorageSync(getQueueSessionKey(sessionId), {
-      items: payload,
-      updatedAt: Date.now(),
-    })
+    return uni.getStorageSync(key) || fallback
+  }
+  catch {
+    return fallback
+  }
+}
+
+function storageSet(key, value, label = 'storage') {
+  try {
+    uni.setStorageSync(key, value)
   }
   catch (e) {
-    console.warn('[chunkUpload] save queue failed', e)
+    console.warn(`[chunkUpload] ${label} failed`, e)
   }
+}
+
+function storageRemove(key, label = 'storage') {
+  try {
+    uni.removeStorageSync(key)
+  }
+  catch (e) {
+    console.warn(`[chunkUpload] ${label} failed`, e)
+  }
+}
+
+export function saveQueueSession(sessionId, items) {
+  const payload = (items || []).map((item) => {
+    const row = {}
+    for (const key of QUEUE_PERSIST_KEYS)
+      row[key] = item[key]
+    return row
+  })
+  storageSet(getQueueSessionKey(sessionId), { items: payload, updatedAt: Date.now() }, 'save queue')
 }
 
 export function loadQueueSession(sessionId) {
-  try {
-    return uni.getStorageSync(getQueueSessionKey(sessionId))?.items || []
-  }
-  catch (e) {
-    return []
-  }
+  return storageGet(getQueueSessionKey(sessionId), {})?.items || []
 }
 
 export function removeQueueSession(sessionId) {
-  try {
-    uni.removeStorageSync(getQueueSessionKey(sessionId))
-  }
-  catch (e) {
-    console.warn('[chunkUpload] remove queue failed', e)
-  }
+  storageRemove(getQueueSessionKey(sessionId), 'remove queue')
 }
 
 function getUserDataDir() {
-  try {
-    if (typeof wx !== 'undefined' && wx.env?.USER_DATA_PATH)
-      return wx.env.USER_DATA_PATH
-    if (typeof my !== 'undefined' && my.env?.USER_DATA_PATH)
-      return my.env.USER_DATA_PATH
-    if (typeof swan !== 'undefined' && swan.env?.USER_DATA_PATH)
-      return swan.env.USER_DATA_PATH
-    if (typeof tt !== 'undefined' && tt.env?.USER_DATA_PATH)
-      return tt.env.USER_DATA_PATH
-    if (typeof qq !== 'undefined' && qq.env?.USER_DATA_PATH)
-      return qq.env.USER_DATA_PATH
-    if (typeof uni !== 'undefined' && uni.env?.USER_DATA_PATH)
-      return uni.env.USER_DATA_PATH
-  }
-  catch { /* ignore */ }
-  return '_doc'
+  return uni.env?.USER_DATA_PATH || '_doc'
 }
 
 function getPersistentFilePath(uid, fileName) {
@@ -180,14 +119,24 @@ function openIndexedDB() {
   })
 }
 
-async function idbPut(uid, value) {
+async function idbRun(mode, run) {
   const db = await openIndexedDB()
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(IDB_STORE, 'readwrite')
-    tx.objectStore(IDB_STORE).put(value, uid)
+    const tx = db.transaction(IDB_STORE, mode)
+    let result = null
+    try {
+      const req = run(tx.objectStore(IDB_STORE))
+      if (req && 'onsuccess' in req)
+        req.onsuccess = () => { result = req.result ?? null }
+    }
+    catch (e) {
+      db.close()
+      reject(e)
+      return
+    }
     tx.oncomplete = () => {
       db.close()
-      resolve()
+      resolve(result)
     }
     tx.onerror = () => {
       db.close()
@@ -196,42 +145,20 @@ async function idbPut(uid, value) {
   })
 }
 
-async function idbGet(uid) {
-  const db = await openIndexedDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(IDB_STORE, 'readonly')
-    const req = tx.objectStore(IDB_STORE).get(uid)
-    req.onsuccess = () => {
-      db.close()
-      resolve(req.result || null)
-    }
-    req.onerror = () => {
-      db.close()
-      reject(req.error)
-    }
-  })
+function idbPut(uid, value) {
+  return idbRun('readwrite', store => store.put(value, uid))
 }
 
-async function idbDelete(uid) {
-  const db = await openIndexedDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(IDB_STORE, 'readwrite')
-    tx.objectStore(IDB_STORE).delete(uid)
-    tx.oncomplete = () => {
-      db.close()
-      resolve()
-    }
-    tx.onerror = () => {
-      db.close()
-      reject(tx.error)
-    }
-  })
+function idbGet(uid) {
+  return idbRun('readonly', store => store.get(uid))
+}
+
+function idbDelete(uid) {
+  return idbRun('readwrite', store => store.delete(uid))
 }
 
 async function resolveBlob(raw) {
   if (raw?.file instanceof Blob)
-    return raw.file
-  if (raw?.file instanceof File)
     return raw.file
   const path = raw?.path || raw?.url || raw?.tempFilePath
   if (path) {
@@ -245,12 +172,11 @@ async function resolveBlob(raw) {
 
 export async function persistFile(uid, raw) {
   const fileName = raw?.name || raw?.fileName || 'file'
-  const size = raw?.size || 0
 
   // #ifdef H5
   try {
     const blob = await resolveBlob(raw)
-    await idbPut(uid, { blob, name: fileName, size, type: blob.type })
+    await idbPut(uid, { blob, name: fileName, size: raw?.size || blob.size || 0, type: blob.type })
     return { storeType: 'idb', persistPath: uid }
   }
   catch (e) {
@@ -266,7 +192,6 @@ export async function persistFile(uid, raw) {
 
   const destPath = getPersistentFilePath(uid, fileName)
   return new Promise((resolve, reject) => {
-    const fs = getFileSystemManager()
     const fallbackSave = () => {
       uni.saveFile({
         tempFilePath: srcPath,
@@ -274,11 +199,7 @@ export async function persistFile(uid, raw) {
         fail: err => reject(err),
       })
     }
-    if (!fs?.copyFile) {
-      fallbackSave()
-      return
-    }
-    fs.copyFile({
+    uni.getFileSystemManager().copyFile({
       srcPath,
       destPath,
       success: () => resolve({ storeType: 'path', persistPath: destPath }),
@@ -338,12 +259,9 @@ export async function verifyFileAccessible(item) {
 
   // #ifndef H5
   if (item.persistPath || item.path) {
-    const fs = getFileSystemManager()
-    if (!fs?.access)
-      return !!(item.file || item.path)
     const path = item.persistPath || item.path
     return new Promise((resolve) => {
-      fs.access({
+      uni.getFileSystemManager().access({
         path,
         success: () => resolve(true),
         fail: () => resolve(false),
@@ -373,18 +291,17 @@ export async function removePersistedFile(item) {
   }
   // #endif
 
+  // #ifndef H5
   if (item.persistPath) {
-    const fs = getFileSystemManager()
-    if (!fs?.unlink)
-      return
     return new Promise((resolve) => {
-      fs.unlink({
+      uni.getFileSystemManager().unlink({
         filePath: item.persistPath,
         success: resolve,
         fail: resolve,
       })
     })
   }
+  // #endif
 }
 
 export function computeProgressFromCache(cache, chunkSize) {
@@ -410,7 +327,7 @@ export const CHUNK_STATUS = {
   ERROR: 'error',
 }
 
-export const CACHE_PREFIX = 'chunk_upload_'
+const CACHE_PREFIX = 'chunk_upload_'
 const SAMPLE_SIZE = 2 * 1024 * 1024
 
 function sleep(ms) {
@@ -434,50 +351,29 @@ export function getCacheKey(hash) {
 }
 
 export function saveUploadCache(hash, data) {
-  try {
-    uni.setStorageSync(getCacheKey(hash), {
-      ...data,
-      updatedAt: Date.now(),
-    })
-  }
-  catch (e) {
-    console.warn('[chunkUpload] save cache failed', e)
-  }
+  storageSet(getCacheKey(hash), { ...data, updatedAt: Date.now() }, 'save cache')
 }
 
 export function loadUploadCache(hash) {
-  try {
-    return uni.getStorageSync(getCacheKey(hash)) || null
-  }
-  catch (e) {
-    return null
-  }
+  return storageGet(getCacheKey(hash))
 }
 
 export function removeUploadCache(hash) {
-  try {
-    uni.removeStorageSync(getCacheKey(hash))
-  }
-  catch (e) {
-    console.warn('[chunkUpload] remove cache failed', e)
-  }
+  storageRemove(getCacheKey(hash), 'remove cache')
 }
 
 export function listUploadCaches() {
   try {
-    const info = uni.getStorageInfoSync()
-    return (info.keys || [])
-      // QUEUE_SESSION_PREFIX 也以 CACHE_PREFIX 开头，必须排除，否则会把队列会话当成分片缓存
+    return (uni.getStorageInfoSync().keys || [])
+      // QUEUE_SESSION_PREFIX 也以 CACHE_PREFIX 开头，必须排除
       .filter(key => key.startsWith(CACHE_PREFIX) && !key.startsWith(QUEUE_SESSION_PREFIX))
       .map((key) => {
-        const data = uni.getStorageSync(key)
-        if (!data || !data.hash)
-          return null
-        return { key, ...data }
+        const data = storageGet(key)
+        return data?.hash ? { key, ...data } : null
       })
       .filter(Boolean)
   }
-  catch (e) {
+  catch {
     return []
   }
 }
@@ -511,12 +407,8 @@ export function readFileChunk({ file, filePath, persistPath, start, end }) {
   const resolvedPath = persistPath || filePath
 
   // #ifdef H5
-  if (file?.file instanceof Blob) {
+  if (file?.file instanceof Blob)
     return file.file.slice(start, end).arrayBuffer()
-  }
-  if (file?.file instanceof File) {
-    return file.file.slice(start, end).arrayBuffer()
-  }
   if (resolvedPath) {
     return fetch(resolvedPath)
       .then(resp => resp.blob())
@@ -527,12 +419,7 @@ export function readFileChunk({ file, filePath, persistPath, start, end }) {
 
   // #ifndef H5
   return new Promise((resolve, reject) => {
-    const fs = getFileSystemManager()
-    if (!fs?.readFile) {
-      reject(new Error('当前平台不支持读取文件分片'))
-      return
-    }
-    fs.readFile({
+    uni.getFileSystemManager().readFile({
       filePath: resolvedPath || file?.url || file?.path,
       position: start,
       length,
@@ -540,25 +427,16 @@ export function readFileChunk({ file, filePath, persistPath, start, end }) {
         // 部分端上可能返回 string；统一成 ArrayBuffer，避免 MD5/写临时文件损坏
         resolve(toArrayBuffer(res.data))
       },
-      fail(err) {
-        reject(err)
-      },
+      fail: reject,
     })
   })
   // #endif
 }
 
-/**
- * 将分片写入临时文件（小程序 / APP 上传用）
- */
-export function writeTempChunkFile(tempPath, data) {
+/** 将分片写入临时文件（小程序 / APP 上传用） */
+function writeTempChunkFile(tempPath, data) {
   return new Promise((resolve, reject) => {
-    const fs = getFileSystemManager()
-    if (!fs?.writeFile) {
-      reject(new Error('当前平台不支持写入临时分片'))
-      return
-    }
-    fs.writeFile({
+    uni.getFileSystemManager().writeFile({
       filePath: tempPath,
       data: toArrayBuffer(data),
       success: resolve,
@@ -567,14 +445,11 @@ export function writeTempChunkFile(tempPath, data) {
   })
 }
 
-export function removeTempChunkFile(tempPath) {
+function removeTempChunkFile(tempPath) {
   if (!tempPath)
     return Promise.resolve()
-  const fs = getFileSystemManager()
-  if (!fs?.unlink)
-    return Promise.resolve()
   return new Promise((resolve) => {
-    fs.unlink({
+    uni.getFileSystemManager().unlink({
       filePath: tempPath,
       success: resolve,
       fail: resolve,
@@ -601,22 +476,25 @@ function isInterruptedError(error) {
     || /interrupt/i.test(msg)
 }
 
+function isOkCode(code) {
+  return code === 0 || code === 200
+}
+
 function parseResponse(res) {
   let body = res?.data
   if (typeof body === 'string') {
     try {
       body = JSON.parse(body)
     }
-    catch (e) {
+    catch {
       body = { code: res?.statusCode, message: body }
     }
   }
-  const code = body?.code
-  const normalizedCode = code === 200 ? 0 : code
-  return { body, code: normalizedCode, raw: res }
+  const code = body?.code === 200 ? 0 : body?.code
+  return { body, code, raw: res }
 }
 
-async function requestJson(url, { method = 'GET', data, headers = {}, timeout = 60000 } = {}) {
+function requestJson(url, { method = 'GET', data, headers = {}, timeout = 60000 } = {}) {
   return new Promise((resolve, reject) => {
     uni.request({
       url,
@@ -626,16 +504,12 @@ async function requestJson(url, { method = 'GET', data, headers = {}, timeout = 
       timeout,
       success(res) {
         const parsed = parseResponse(res)
-        if (res.statusCode >= 200 && res.statusCode < 300 && (parsed.code === 0 || parsed.code === 200)) {
+        if (res.statusCode >= 200 && res.statusCode < 300 && isOkCode(parsed.code))
           resolve(parsed.body?.data ?? parsed.body)
-        }
-        else {
+        else
           reject(new Error(parsed.body?.message || '请求失败'))
-        }
       },
-      fail(err) {
-        reject(err)
-      },
+      fail: reject,
     })
   })
 }
@@ -657,6 +531,10 @@ async function withRetry(fn, maxRetry = 3, delay = 1000, shouldAbort) {
     }
   }
   throw lastError
+}
+
+function collectRemoteChunks(data) {
+  return data?.uploadedChunks || data?.chunks || []
 }
 
 export class ChunkUploader {
@@ -805,8 +683,7 @@ export class ChunkUploader {
           headers: this._getHeaders(),
         })
         this.uploadId = initData.uploadId || initData.id
-        const remoteChunks = initData.uploadedChunks || initData.chunks || []
-        remoteChunks.forEach(i => this.uploadedChunks.add(Number(i)))
+        collectRemoteChunks(initData).forEach(i => this.uploadedChunks.add(Number(i)))
       }
       else {
         try {
@@ -815,11 +692,9 @@ export class ChunkUploader {
             data: { uploadId: this.uploadId, fileHash: this.fileHash },
             headers: this._getHeaders(),
           })
-          ;(checkData.uploadedChunks || checkData.chunks || []).forEach(i => this.uploadedChunks.add(Number(i)))
+          collectRemoteChunks(checkData).forEach(i => this.uploadedChunks.add(Number(i)))
         }
-        catch (e) {
-          // 检查失败时沿用本地缓存
-        }
+        catch { /* keep local cache */ }
       }
 
       if (this._isInterrupted())
@@ -831,12 +706,8 @@ export class ChunkUploader {
       this.status = CHUNK_STATUS.UPLOADING
       this._emit('status', { status: this.status })
 
-      const pending = []
-      for (let i = 0; i < this.totalChunks; i++) {
-        if (!this.uploadedChunks.has(i))
-          pending.push(i)
-      }
-
+      const pending = Array.from({ length: this.totalChunks }, (_, i) => i)
+        .filter(i => !this.uploadedChunks.has(i))
       await this._uploadChunksPool(pending, maxRetry, chunkConcurrent)
 
       if (this._isInterrupted())
@@ -880,17 +751,11 @@ export class ChunkUploader {
 
     let cursor = 0
     let fatalError = null
-    const workerCount = Math.min(concurrency, pending.length)
-
     const runWorker = async () => {
-      while (true) {
-        if (fatalError || this._isInterrupted())
-          return
-
+      while (!fatalError && !this._isInterrupted()) {
         const next = cursor++
         if (next >= pending.length)
           return
-
         const chunkIndex = pending[next]
         try {
           await withRetry(
@@ -901,7 +766,6 @@ export class ChunkUploader {
           )
           if (this._isInterrupted() || fatalError)
             return
-
           this.uploadedChunks.add(chunkIndex)
           this._persistCache()
           this._updateProgress()
@@ -916,14 +780,11 @@ export class ChunkUploader {
       }
     }
 
-    const workers = []
-    for (let i = 0; i < workerCount; i++)
-      workers.push(runWorker())
-
-    const results = await Promise.allSettled(workers)
+    const results = await Promise.allSettled(
+      Array.from({ length: Math.min(concurrency, pending.length) }, () => runWorker()),
+    )
     if (this._isInterrupted())
       return
-
     const rejected = results.find(result => result.status === 'rejected')
     if (rejected)
       throw rejected.reason
@@ -968,42 +829,43 @@ export class ChunkUploader {
       totalChunks: String(this.totalChunks),
     }
 
+    const onceSettle = (untrackRef) => {
+      let settled = false
+      return (handler, value) => {
+        if (settled)
+          return
+        settled = true
+        untrackRef?.()
+        handler(value)
+      }
+    }
+
     // #ifdef H5
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
       xhr.open('POST', url, true)
       Object.entries(headers).forEach(([k, v]) => {
-        if (v == null || k.toLowerCase() === 'content-type')
-          return
-        xhr.setRequestHeader(k, v)
+        if (v != null && k.toLowerCase() !== 'content-type')
+          xhr.setRequestHeader(k, v)
       })
       const form = new FormData()
       Object.entries(formFields).forEach(([k, v]) => form.append(k, v))
       form.append('chunk', new Blob([chunkBuffer]), `chunk_${index}`)
 
-      let settled = false
       const untrack = this._trackTask({ abort: () => xhr.abort() })
-      const settle = (handler, value) => {
-        if (settled)
-          return
-        settled = true
-        untrack()
-        handler(value)
-      }
-
+      const settle = onceSettle(untrack)
       xhr.onreadystatechange = () => {
         if (xhr.readyState !== 4)
           return
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
             const body = JSON.parse(xhr.responseText || '{}')
-            const code = body.code === 200 ? 0 : body.code
-            if (code === 0 || code === 200)
+            if (isOkCode(body.code === 200 ? 0 : body.code))
               settle(resolve, body.data ?? body)
             else
               settle(reject, new Error(body.message || '分片上传失败'))
           }
-          catch (e) {
+          catch {
             settle(resolve, {})
           }
         }
@@ -1026,18 +888,9 @@ export class ChunkUploader {
     try {
       if (this._isInterrupted())
         throw createInterruptedError()
-
       await new Promise((resolve, reject) => {
-        let settled = false
         let untrack = () => {}
-        const finish = (handler, value) => {
-          if (settled)
-            return
-          settled = true
-          untrack()
-          handler(value)
-        }
-
+        const finish = onceSettle(() => untrack())
         const uploadTask = uni.uploadFile({
           url,
           filePath: tempPath,
@@ -1051,7 +904,7 @@ export class ChunkUploader {
               return
             }
             const parsed = parseResponse(res)
-            if (parsed.code === 0 || parsed.code === 200)
+            if (isOkCode(parsed.code))
               finish(resolve, parsed.body?.data ?? parsed.body)
             else
               finish(reject, new Error(parsed.body?.message || '分片上传失败'))

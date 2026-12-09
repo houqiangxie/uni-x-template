@@ -116,7 +116,7 @@
 </template>
 
 <script setup lang="ts">
-import { isFieldPopupType } from '../utils'
+import { getComponentProps, isFieldPopupType } from '../utils'
 
 const props = defineProps({
   item: { type: Object, required: true },
@@ -132,7 +132,7 @@ const comSelectRef = ref()
 const treeRef = ref()
 const datePickerRef = ref()
 
-const componentProps = computed(() => props.item?.componentProps || props.item?.componentProp || {})
+const componentProps = computed(() => getComponentProps(props.item))
 const sliderProps = computed(() => componentProps.value)
 
 function formatNumber(val) {

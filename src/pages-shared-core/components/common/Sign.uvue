@@ -100,20 +100,9 @@ const previewList = computed({
   get() {
     if (!props.modelValue || (props.modelValue && Object.keys(props.modelValue).length == 0))
       return []
-    return (Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue]).map((item) => {
-      const fileId = item.fileId || item.filePath || item.fileUrl || item.url || item.id
-      const filePath = item.filePath || fileId || item.fileUrl
-      const fileUrl = item.fileUrl || filePath || fileId
-      return {
-        ...item,
-        name: item.name || item.fileName,
-        fileName: item.fileName || item.name,
-        fileId,
-        filePath,
-        fileUrl,
-        url: resolvePreviewUrl(fileId),
-      }
-    }).filter(v => (v.status && v.status !== 'fail') || !v.status)
+    return (Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue])
+      .map(item => normalizeFileValue(item, { urlFormatter: resolvePreviewUrl }))
+      .filter(isUsableUploadFile)
   },
   set(val) {
     emit('update:modelValue', val)
@@ -256,15 +245,10 @@ async function uploadSignature(tempFilePath) {
     uni.showLoading({ title: '上传中...' })
     const uploadResult = await uploadFile(tempFilePath)
     if (uploadResult) {
-      const fileId = uploadResult.id || uploadResult.fileId || uploadResult.data?.id
-      const fileObj = {
-        fileId,
-        name: uploadResult.fileName || uploadResult.name || 'signature.png',
+      const fileObj = normalizeFileValue({
+        fileId: uploadResult.id || uploadResult.fileId || uploadResult.data?.id,
         fileName: uploadResult.fileName || uploadResult.name || 'signature.png',
-        filePath: fileId,
-        fileUrl: fileId,
-        url: fileId,
-      }
+      })
       const value = [...previewList.value, fileObj]
       emit('update:modelValue', value)
       emit('change', value)

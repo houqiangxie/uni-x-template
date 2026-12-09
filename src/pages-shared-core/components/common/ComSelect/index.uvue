@@ -148,6 +148,15 @@ function open() {
   onSearch()
 }
 
+function commitSelection() {
+  isConfirm = true
+  modelValue.value = data.value as SelectModelValue
+  emit('change', data.checkData)
+  setTimeout(() => {
+    isConfirm = false
+  }, 100)
+}
+
 function onConfirm() {
   reShow(true)
   if (props.showSearch && props.allowCreate && !hasSelectValue(data.value, props.multiple)) {
@@ -163,13 +172,8 @@ function onConfirm() {
     return
   }
 
-  isConfirm = true
-  modelValue.value = data.value as SelectModelValue
-  emit('change', data.checkData)
+  commitSelection()
   onCancel()
-  setTimeout(() => {
-    isConfirm = false
-  }, 100)
 }
 
 async function reShow(skipSearch = false) {
@@ -394,13 +398,8 @@ function closeTag(item: SelectRow) {
 
   data.value = data.value.filter(d => String(d) !== String(item[props.valueKey]))
   data.checkData = data.checkData.filter(d => String(d[props.valueKey]) !== String(item[props.valueKey]))
-  isConfirm = true
   reShow(true)
-  modelValue.value = data.value
-  emit('change', data.checkData)
-  setTimeout(() => {
-    isConfirm = false
-  }, 100)
+  commitSelection()
 }
 
 function isRowDisabled(item: SelectRow) {
@@ -439,23 +438,20 @@ watch(
     if (isConfirm)
       return
 
-    if (show.value) {
-      if (props.labelKey === props.valueKey) {
-        data.text = String(data.value ?? '')
-        modelName.value = data.text
-      }
-      return
-    }
-
-    if (props.remote && props.labelKey === props.valueKey && !props.allowCreate)
-      keyWord.value = String(newVal ?? '')
-
-    if (props.labelKey === props.valueKey) {
+    const sameKey = props.labelKey === props.valueKey
+    if (sameKey) {
       data.text = String(data.value ?? '')
       modelName.value = data.text
-      if (props.allowCreate)
-        return
     }
+
+    if (show.value)
+      return
+
+    if (props.remote && sameKey && !props.allowCreate)
+      keyWord.value = String(newVal ?? '')
+
+    if (sameKey && props.allowCreate)
+      return
 
     reShow()
   },

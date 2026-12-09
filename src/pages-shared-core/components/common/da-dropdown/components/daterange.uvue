@@ -59,7 +59,7 @@
 
 <script setup lang="ts">
 import dayjs from 'dayjs'
-import { createDaterangeState, deepClone, getRangeDate, hasDaterangeValue } from '../utils'
+import { createDaterangeState, deepClone, getComponentProps, getRangeDate, hasDaterangeValue } from '../utils'
 import PartDropdownFooter from './part-dropdown-footer.uvue'
 
 const props = defineProps({
@@ -81,7 +81,7 @@ const dateTagList = [
   { value: '15', label: '近15天' },
   { value: '30', label: '近30天' },
 ]
-const componentProps = computed(() => props.dropdownItem?.componentProps || props.dropdownItem?.componentProp || {})
+const componentProps = computed(() => getComponentProps(props.dropdownItem))
 
 function syncPickerFromRange(range: { start?: string, end?: string }) {
   rangeStart.value = range?.start ? dayjs(range.start).format('YYYY-MM-DD') : ''

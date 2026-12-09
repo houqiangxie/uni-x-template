@@ -5,30 +5,20 @@ const DEFAULT_ENDPOINTS = {
   merge: '/merge',
 }
 
-/** 跨页面 / 断电恢复：内存会话 */
 const sessionStore = new Map()
-
-const INTERRUPTED_STATUSES = new Set([
-  CHUNK_STATUS.UPLOADING,
-  CHUNK_STATUS.HASHING,
-])
-
-const RESUMABLE_STATUSES = new Set([
-  CHUNK_STATUS.WAITING,
-  CHUNK_STATUS.PAUSED,
-  CHUNK_STATUS.ERROR,
-])
+const BUSY = new Set([CHUNK_STATUS.UPLOADING, CHUNK_STATUS.HASHING])
+const RESUMABLE = new Set([CHUNK_STATUS.WAITING, CHUNK_STATUS.PAUSED, CHUNK_STATUS.ERROR])
 
 function normalizeFileItem(raw) {
-  const filePath = raw.path || raw.url || raw.tempFilePath || raw.persistPath || ''
-  const fileName = raw.name || raw.fileName || filePath.split('/').pop() || 'file'
+  const path = raw.path || raw.url || raw.tempFilePath || raw.persistPath || ''
+  const name = raw.name || raw.fileName || path.split('/').pop() || 'file'
   return {
     uid: raw.uid || createFileUid(),
-    name: fileName,
-    fileName,
+    name,
+    fileName: name,
     size: raw.size || 0,
-    url: raw.url || filePath,
-    path: filePath,
+    url: raw.url || path,
+    path,
     persistPath: raw.persistPath || '',
     storeType: raw.storeType || '',
     file: raw.file || null,
@@ -47,7 +37,6 @@ function itemFromCache(cache, chunkSize) {
   return normalizeFileItem({
     uid: cache.persistUid || createFileUid(),
     name: cache.fileName,
-    fileName: cache.fileName,
     size: cache.fileSize,
     path: cache.filePath,
     persistPath: cache.persistPath || cache.filePath,
@@ -60,13 +49,14 @@ function itemFromCache(cache, chunkSize) {
 }
 
 function createUploadSession(initialOptions = {}) {
-  let options = { ...initialOptions }
-  options.chunkSize = options.chunkSize || 2 * 1024 * 1024
-  options.maxRetry = options.maxRetry ?? 3
-  options.concurrent = options.concurrent ?? 1
-  /** 单文件内分片并发数 */
-  options.chunkConcurrent = options.chunkConcurrent ?? 3
-  options.autoUpload = options.autoUpload ?? true
+  let options = {
+    chunkSize: 2 * 1024 * 1024,
+    maxRetry: 3,
+    concurrent: 1,
+    chunkConcurrent: 3,
+    autoUpload: true,
+    ...initialOptions,
+  }
   options.persistQueue = options.persistQueue ?? !!options.sessionId
   options.apiBase = options.apiBase || getChunkApiBase()
 
@@ -75,7 +65,6 @@ function createUploadSession(initialOptions = {}) {
     onSuccess: options.onSuccess,
     onError: options.onError,
   }
-
   const sessionId = options.sessionId || 'default'
   const endpoints = { ...DEFAULT_ENDPOINTS, ...(options.endpoints || {}) }
   const userStore = useUserStore()
@@ -93,79 +82,49 @@ function createUploadSession(initialOptions = {}) {
   let restored = false
 
   const findItem = uid => queue.value.find(v => v.uid === uid)
-  const decRunning = () => {
-    runningCount.value = Math.max(0, runningCount.value - 1)
-  }
-  const finishRun = () => {
-    decRunning()
-    processWaitingQueue()
-  }
-  const forStatus = (statuses, fn) => {
-    queue.value.forEach((item) => {
-      if (statuses.has(item.status))
-        fn(item)
-    })
-  }
+  const decRunning = () => { runningCount.value = Math.max(0, runningCount.value - 1) }
+  const finishRun = () => { decRunning(); processWaitingQueue() }
+  const eachStatus = (set, fn) => queue.value.forEach(item => set.has(item.status) && fn(item))
 
   const overallProgress = computed(() => {
     let total = 0
     let uploaded = 0
     for (const item of queue.value) {
-      const size = item.size || 0
-      total += size
-      uploaded += size * (item.progress || 0) / 100
+      total += item.size || 0
+      uploaded += (item.size || 0) * (item.progress || 0) / 100
     }
     return total ? Math.floor((uploaded / total) * 100) : 0
   })
+  const hasUploading = computed(() => queue.value.some(i => BUSY.has(i.status)))
+  const hasPending = computed(() => queue.value.some(i => RESUMABLE.has(i.status)))
 
-  const hasUploading = computed(() =>
-    queue.value.some(item => INTERRUPTED_STATUSES.has(item.status)),
-  )
-  const hasPaused = computed(() =>
-    queue.value.some(item => item.status === CHUNK_STATUS.PAUSED),
-  )
-  const hasError = computed(() =>
-    queue.value.some(item => item.status === CHUNK_STATUS.ERROR),
-  )
-  const hasPending = computed(() =>
-    queue.value.some(item => RESUMABLE_STATUSES.has(item.status)),
-  )
-  const hasResumable = hasPending
-  const completedFiles = computed(() =>
-    queue.value.filter(item => item.status === CHUNK_STATUS.SUCCESS),
-  )
-
-  function setCallbacks(next = {}) {
+  const setCallbacks = (next = {}) => {
     for (const key of ['onProgress', 'onSuccess', 'onError']) {
       if (next[key] !== undefined)
         callbacks[key] = next[key]
     }
   }
-
-  function updateOptions(next = {}) {
+  const updateOptions = (next = {}) => {
     options = { ...options, ...next }
     if (next.apiBase !== undefined && !options.apiBase)
       options.apiBase = getChunkApiBase()
   }
-
-  function schedulePersist() {
+  const schedulePersist = () => {
     if (!options.persistQueue)
       return
     clearTimeout(persistTimer)
     persistTimer = setTimeout(() => saveQueueSession(sessionId, queue.value), 200)
   }
-
-  function syncQueueItem(uid, patch) {
-    const index = queue.value.findIndex(item => item.uid === uid)
-    if (index === -1)
+  const syncQueueItem = (uid, patch) => {
+    const i = queue.value.findIndex(item => item.uid === uid)
+    if (i === -1)
       return
-    queue.value[index] = { ...queue.value[index], ...patch }
+    queue.value[i] = { ...queue.value[i], ...patch }
     schedulePersist()
   }
-
-  function refreshCachedTasks() {
-    const hashes = new Set(queue.value.map(item => item.hash).filter(Boolean))
-    cachedTasks.value = listUploadCaches().filter(cache => !hashes.has(cache.hash))
+  const refreshCachedTasks = () => {
+    const hashes = new Set(queue.value.map(i => i.hash).filter(Boolean))
+    cachedTasks.value = listUploadCaches().filter(c => !hashes.has(c.hash))
   }
 
   async function hydrateItem(item) {
@@ -181,7 +140,7 @@ function createUploadSession(initialOptions = {}) {
       item.status = CHUNK_STATUS.ERROR
       item.error = item.error || 'fileExpired'
     }
-    else if (INTERRUPTED_STATUSES.has(item.status)) {
+    else if (BUSY.has(item.status)) {
       item.status = CHUNK_STATUS.PAUSED
     }
     return item
@@ -191,26 +150,20 @@ function createUploadSession(initialOptions = {}) {
     if (restored || !options.persistQueue)
       return
     restored = true
-
-    const restoredItems = []
+    const items = []
     for (const raw of loadQueueSession(sessionId)) {
       const item = normalizeFileItem(raw)
-      restoredItems.push(raw.status === CHUNK_STATUS.SUCCESS ? item : await hydrateItem(item))
+      items.push(raw.status === CHUNK_STATUS.SUCCESS ? item : await hydrateItem(item))
     }
-
-    const existingHashes = new Set(restoredItems.map(item => item.hash).filter(Boolean))
-    for (const cache of listUploadCaches().filter(c => !existingHashes.has(c.hash)))
-      restoredItems.push(await hydrateItem(itemFromCache(cache, options.chunkSize)))
-
-    queue.value = restoredItems
+    const hashes = new Set(items.map(i => i.hash).filter(Boolean))
+    for (const cache of listUploadCaches().filter(c => !hashes.has(c.hash)))
+      items.push(await hydrateItem(itemFromCache(cache, options.chunkSize)))
+    queue.value = items
     refreshCachedTasks()
     schedulePersist()
-
-    restoredItems
-      .filter(item => item.status === CHUNK_STATUS.SUCCESS)
-      .forEach(item => callbacks.onSuccess?.(item, { id: item.fileId, fileName: item.fileName }))
-
-    return restoredItems
+    items.filter(i => i.status === CHUNK_STATUS.SUCCESS)
+      .forEach(i => callbacks.onSuccess?.(i, { id: i.fileId, fileName: i.name }))
+    return items
   }
 
   async function addFiles(files) {
@@ -226,7 +179,6 @@ function createUploadSession(initialOptions = {}) {
       }
       catch (e) {
         console.warn('[useChunkUpload] persist file failed', e)
-        // 小程序用户目录配额约 200MB；持久化失败仍可用临时路径上传，但无法断电续传
         if (!item.path && !item.url) {
           item.status = CHUNK_STATUS.ERROR
           item.error = e?.errMsg || e?.message || 'persistFailed'
@@ -234,11 +186,10 @@ function createUploadSession(initialOptions = {}) {
       }
       list.push(item)
     }
-
     queue.value.push(...list)
     schedulePersist()
     if (options.autoUpload)
-      list.forEach(item => item.status !== CHUNK_STATUS.ERROR && startUpload(item.uid))
+      list.forEach(i => i.status !== CHUNK_STATUS.ERROR && startUpload(i.uid))
     return list
   }
 
@@ -249,58 +200,54 @@ function createUploadSession(initialOptions = {}) {
       decRunning()
     uploader?.abort()
     uploaders.delete(uid)
-
     if (item?.hash)
       removeUploadCache(item.hash)
     if (item)
       await removePersistedFile(item)
-
     queue.value = queue.value.filter(v => v.uid !== uid)
     refreshCachedTasks()
     schedulePersist()
   }
 
   function handleUploaderEvent(uid, event, payload) {
-    switch (event) {
-      case 'status':
-        syncQueueItem(uid, { status: payload.status })
-        break
-      case 'hash':
-        syncQueueItem(uid, { hash: payload.hash, progress: payload.progress })
-        break
-      case 'progress':
-        syncQueueItem(uid, { progress: payload.progress })
-        callbacks.onProgress?.(findItem(uid), payload.progress, overallProgress.value)
-        break
-      case 'success': {
-        const data = payload || {}
-        const cur = findItem(uid)
-        syncQueueItem(uid, {
-          status: CHUNK_STATUS.SUCCESS,
-          progress: 100,
-          fileId: data.id || data.fileId,
-          fileName: data.fileName || cur?.name,
-          filePath: data.id || data.filePath || data.fileId,
-          fileUrl: data.fileUrl || data.url || data.id,
-          error: '',
-        })
-        finishRun()
-        callbacks.onSuccess?.(findItem(uid), data)
-        refreshCachedTasks()
-        break
-      }
-      case 'error':
-        syncQueueItem(uid, { status: CHUNK_STATUS.ERROR, error: payload.error })
-        finishRun()
-        callbacks.onError?.(findItem(uid), payload.error)
-        break
+    if (event === 'status')
+      return syncQueueItem(uid, { status: payload.status })
+    if (event === 'hash')
+      return syncQueueItem(uid, { hash: payload.hash, progress: payload.progress })
+    if (event === 'progress') {
+      syncQueueItem(uid, { progress: payload.progress })
+      return callbacks.onProgress?.(findItem(uid), payload.progress, overallProgress.value)
+    }
+    if (event === 'success') {
+      const data = payload || {}
+      const cur = findItem(uid)
+      const fileId = data.id || data.fileId || ''
+      const fileName = data.fileName || cur?.name
+      syncQueueItem(uid, {
+        status: CHUNK_STATUS.SUCCESS,
+        progress: 100,
+        fileId,
+        fileName,
+        name: fileName,
+        filePath: fileId || data.filePath || '',
+        fileUrl: data.fileUrl || data.url || fileId,
+        error: '',
+      })
+      finishRun()
+      callbacks.onSuccess?.(findItem(uid), data)
+      return refreshCachedTasks()
+    }
+    if (event === 'error') {
+      syncQueueItem(uid, { status: CHUNK_STATUS.ERROR, error: payload.error })
+      finishRun()
+      callbacks.onError?.(findItem(uid), payload.error)
     }
   }
 
   function processWaitingQueue() {
     if (runningCount.value >= options.concurrent)
       return
-    const next = queue.value.find(item => item.status === CHUNK_STATUS.WAITING)
+    const next = queue.value.find(i => i.status === CHUNK_STATUS.WAITING)
     if (next)
       startUpload(next.uid)
   }
@@ -309,27 +256,15 @@ function createUploadSession(initialOptions = {}) {
     const item = findItem(uid)
     if (!item || item.status === CHUNK_STATUS.SUCCESS)
       return
-
-    // UPLOADING / HASHING 期间禁止重入；uploader.isRunning 再兜一层
     const existing = uploaders.get(uid)
-    if (
-      item.status === CHUNK_STATUS.UPLOADING
-      || item.status === CHUNK_STATUS.HASHING
-      || existing?.isRunning
-    ) {
+    if (BUSY.has(item.status) || existing?.isRunning)
       return
-    }
-
-    if (runningCount.value >= options.concurrent) {
-      syncQueueItem(uid, { status: CHUNK_STATUS.WAITING })
-      return
-    }
+    if (runningCount.value >= options.concurrent)
+      return syncQueueItem(uid, { status: CHUNK_STATUS.WAITING })
 
     await hydrateFileItem(item)
-    if (!(await verifyFileAccessible(item))) {
-      syncQueueItem(uid, { status: CHUNK_STATUS.ERROR, error: 'fileExpired' })
-      return
-    }
+    if (!(await verifyFileAccessible(item)))
+      return syncQueueItem(uid, { status: CHUNK_STATUS.ERROR, error: 'fileExpired' })
 
     let uploader = uploaders.get(uid)
     if (!uploader) {
@@ -351,25 +286,19 @@ function createUploadSession(initialOptions = {}) {
       })
       uploaders.set(uid, uploader)
     }
-
     runningCount.value++
     syncQueueItem(uid, { status: CHUNK_STATUS.UPLOADING, error: '' })
     try {
       await uploader.start()
     }
-    catch {
-      // handled in event
-    }
+    catch { /* event handled */ }
   }
 
-  function startAll() {
-    forStatus(RESUMABLE_STATUSES, item => startUpload(item.uid))
-  }
+  const startAll = () => eachStatus(RESUMABLE, i => startUpload(i.uid))
 
   function pauseFile(uid) {
     const uploader = uploaders.get(uid)
-    const wasRunning = !!uploader?.isRunning
-      || INTERRUPTED_STATUSES.has(findItem(uid)?.status)
+    const wasRunning = !!uploader?.isRunning || BUSY.has(findItem(uid)?.status)
     uploader?.pause()
     syncQueueItem(uid, { status: CHUNK_STATUS.PAUSED })
     if (wasRunning)
@@ -383,19 +312,15 @@ function createUploadSession(initialOptions = {}) {
       return
     if (item.status === CHUNK_STATUS.ERROR)
       syncQueueItem(uid, { status: CHUNK_STATUS.PAUSED, error: '' })
-
     const uploader = uploaders.get(uid)
     if (uploader?.status === CHUNK_STATUS.PAUSED) {
-      if (runningCount.value >= options.concurrent) {
-        syncQueueItem(uid, { status: CHUNK_STATUS.WAITING })
-        return
-      }
+      if (runningCount.value >= options.concurrent)
+        return syncQueueItem(uid, { status: CHUNK_STATUS.WAITING })
       if (uploader.isRunning)
         return
       runningCount.value++
       syncQueueItem(uid, { status: CHUNK_STATUS.UPLOADING, error: '' })
-      uploader.resume()
-      return
+      return uploader.resume()
     }
     startUpload(uid)
   }
@@ -407,23 +332,16 @@ function createUploadSession(initialOptions = {}) {
     startUpload(uid)
   }
 
-  function pauseAll() {
-    forStatus(INTERRUPTED_STATUSES, item => pauseFile(item.uid))
-    schedulePersist()
-  }
-
-  function resumeAll() {
-    forStatus(RESUMABLE_STATUSES, item => resumeFile(item.uid))
-  }
+  const pauseAll = () => { eachStatus(BUSY, i => pauseFile(i.uid)); schedulePersist() }
+  const resumeAll = () => eachStatus(RESUMABLE, i => resumeFile(i.uid))
 
   async function resumeCachedTask(hash) {
     const cache = loadUploadCache(hash)
     if (!cache)
       return
-    const existing = queue.value.find(item => item.hash === hash)
+    const existing = queue.value.find(i => i.hash === hash)
     if (existing)
       return resumeFile(existing.uid)
-
     const item = await hydrateItem(itemFromCache(cache, options.chunkSize))
     queue.value.push(item)
     refreshCachedTasks()
@@ -440,20 +358,26 @@ function createUploadSession(initialOptions = {}) {
   }
 
   function getSuccessValue(limit = 0) {
-    const files = completedFiles.value.map(item => ({
-      fileId: item.fileId,
-      fileName: item.fileName || item.name,
-      filePath: item.filePath || item.fileId,
-      fileUrl: item.fileUrl || item.filePath,
-      name: item.fileName || item.name,
-      url: formatUrl(item.fileId || item.filePath),
-    }))
+    const files = queue.value
+      .filter(i => i.status === CHUNK_STATUS.SUCCESS)
+      .map((item) => {
+        const fileId = item.fileId || item.filePath || ''
+        const fileName = item.fileName || item.name || ''
+        return {
+          fileId,
+          fileName,
+          name: fileName,
+          filePath: item.filePath || fileId,
+          fileUrl: item.fileUrl || item.filePath || fileId,
+          url: formatUrl(fileId),
+        }
+      })
     return limit === 1 ? (files[0] || null) : files
   }
 
   async function destroy() {
     clearTimeout(persistTimer)
-    uploaders.forEach(uploader => uploader.abort())
+    uploaders.forEach(u => u.abort())
     uploaders.clear()
     for (const item of queue.value)
       await removePersistedFile(item)
@@ -470,14 +394,9 @@ function createUploadSession(initialOptions = {}) {
     cachedTasks,
     overallProgress,
     hasUploading,
-    hasPaused,
-    hasError,
     hasPending,
-    hasResumable,
-    completedFiles,
     addFiles,
     removeFile,
-    cancelFile: removeFile,
     startUpload,
     startAll,
     pauseFile,
@@ -499,7 +418,6 @@ function createUploadSession(initialOptions = {}) {
 export function useChunkUpload(options = {}) {
   const sessionId = options.sessionId
   const persistOnNavigate = options.persistOnNavigate ?? !!sessionId
-
   let session
   if (sessionId) {
     if (!sessionStore.has(sessionId))
@@ -530,7 +448,6 @@ export function useChunkUpload(options = {}) {
   return api
 }
 
-/** 销毁指定会话（如表单重置时手动调用） */
 export function destroyChunkUploadSession(sessionId) {
   const session = sessionStore.get(sessionId)
   if (session) {

@@ -30,7 +30,7 @@
       <wd-dialog />
       <wd-root-portal>
         <view
-          v-if="loadingStore.loading"
+          v-if="loadingStore.loading || loadingStore.uploadLoading"
           class="app-shell__loading"
           :class="{ 'app-shell__loading--tab': navbarStore.isTab }"
         >

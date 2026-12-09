@@ -195,10 +195,15 @@ export function compressImageH5(fileOrBlob, opt = {}) {
 /* --------------------------
   仅替换路径不安全字符，保留原文件名（含中文），并统一扩展名
 --------------------------- */
+function normalizeExt(ext = 'jpg') {
+    const value = String(ext || 'jpg').toLowerCase();
+    return value === 'jpeg' ? 'jpg' : value;
+}
+
 function getSafeName(name = 'image', ext = 'jpg') {
     let base = String(name).replace(/[\/\\:?#<>|"*]/g, '_');
     base = base.replace(/\.[^.]+$/, '') || 'image';
-    return base + '.' + ext;
+    return `${base}.${normalizeExt(ext)}`;
 }
 
 function getFileInfo(filePath) {
@@ -567,11 +572,10 @@ export async function compressSingle(file, opt = {}) {
     );
     // 未转码时保留原扩展名；转码/压缩后一般为 jpg
     const changed = res.path && res.path !== filePath;
-    const ext = changed ? 'jpg' : (() => {
-        const m = String(fileName).match(/\.([^.]+)$/);
-        return (m ? m[1] : 'jpg').toLowerCase().replace(/jpeg/, 'jpg');
-    })();
-    const newName = getSafeName(fileName, ext === 'jpeg' ? 'jpg' : ext);
+    const ext = changed
+        ? 'jpg'
+        : normalizeExt((String(fileName).match(/\.([^.]+)$/) || [])[1] || 'jpg');
+    const newName = getSafeName(fileName, ext);
 
     return {
         ...file,
@@ -579,7 +583,7 @@ export async function compressSingle(file, opt = {}) {
         size: res.size,
         file: null,
         name: newName,
-        extname: ext === 'jpeg' ? 'jpg' : ext,
+        extname: ext,
     };
     // #endif
 }
