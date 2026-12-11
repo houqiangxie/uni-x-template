@@ -87,14 +87,17 @@
             :align-right="row.ctx.valueAlign === 'right'"
             @change="row.item.change"
           />
-          <com-date-time-range-select
+          <com-date-picker
             v-else-if="row.item.compType === 'date'"
             v-model="getModel(row)[row.item.key]"
             type="date"
             compact
             :clearable="false"
+            :show-arrow="row.item.showArrow ?? false"
             bg-color="transparent"
             v-bind="row.childProps"
+            :placeholder="row.item.placeholder"
+            :align-right="row.ctx.valueAlign === 'right'"
             @change="row.item.change"
           />
           <view
@@ -114,6 +117,7 @@
                 :value="column.value"
                 type="dot"
                 placement="left"
+                custom-class="com-form__option"
               >
                 <text>{{ column.text }}</text>
               </wd-radio>
@@ -136,6 +140,7 @@
                 :name="column.value"
                 type="square"
                 placement="left"
+                custom-class="com-form__option"
               >
                 <text>{{ column.text }}</text>
               </wd-checkbox>
@@ -158,6 +163,12 @@
               @change="row.item.change"
             />
           </view>
+          <wd-rich-text
+              v-else-if="row.item.compType === 'richtext'"
+              :content="getModel(row)[row.item.key]"
+              v-bind="pickChildProps(row.item, row.fieldIndex)"
+              @change="row.item.change"
+          />
           <slot v-else-if="row.item.compType === 'slot1'" name="slot1" :item="row.item" />
           <slot v-else-if="row.item.compType === 'slot2'" name="slot2" :item="row.item" />
           <slot v-else-if="row.item.compType === 'slot3'" name="slot3" :item="row.item" />
@@ -543,10 +554,19 @@ defineExpose({
       justify-content: center;
     }
 
-    /* 收窄为内容宽度，父级 justify-content 才能把选项推到右/中 */
+    /* 收窄为内容宽度，父级 justify-content 才能把选项推到右/中；
+       max-width 限制在可用宽度内，选项过多时由组内 flex-wrap 换行 */
     &-inner {
       width: auto !important;
+      max-width: 100%;
+      box-sizing: border-box;
+      /* 抵消末行选项 margin-bottom，避免表单项底部多出空白 */
+      margin-bottom: -16rpx;
     }
+  }
+  /* 挂在 wd-radio / wd-checkbox 的 custom-class 上（蒸汽机无 :deep） */
+  &__option {
+    margin-bottom: 16rpx;
   }
 
   /* 校验提示对齐由 @wot-ui/x wd-form-item 按 valueAlign 内联处理（蒸汽无 :deep / 后代选择器） */

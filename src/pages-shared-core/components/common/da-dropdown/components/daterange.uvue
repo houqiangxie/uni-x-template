@@ -1,33 +1,18 @@
 <template>
   <view class="da-dropdown-daterange-box">
     <view class="da-dropdown-daterange">
-      <uni-calendar-picker
-        ref="calendarRef"
-        range
-        confirm
-        v-model:range-start="rangeStart"
-        v-model:range-end="rangeEnd"
+      <ComDatePicker
+        v-model="pickerValue"
+        type="daterange"
+        compact
+        embedded
+        :clearable="false"
+        bg-color="#f5f5f5"
         placeholder="请选择日期"
         title="选择日期范围"
-        range-start-label="开始"
-        range-end-label="结束"
         v-bind="componentProps"
-        @change="handlePickerConfirm"
-      >
-        <template #default>
-          <view class="da-dropdown-daterange-inner">
-            <text class="da-dropdown-daterange--date" :class="daterange.start ? 'da-dropdown-daterange--date-actived' : ''">
-              {{ daterange.start || '请选择日期' }}
-            </text>
-            <text class="da-dropdown-daterange--separate">
-              至
-            </text>
-            <text class="da-dropdown-daterange--date" :class="daterange.end ? 'da-dropdown-daterange--date-actived' : ''">
-              {{ daterange.end || '请选择日期' }}
-            </text>
-          </view>
-        </template>
-      </uni-calendar-picker>
+        @change="handlePickerChange"
+      />
     </view>
 
     <view v-if="dropdownItem.showQuick" class="da-dropdown-daterange-tags">
@@ -67,10 +52,11 @@ const props = defineProps({
   dropdownIndex: { type: Number },
 })
 const emit = defineEmits(['success'])
+
+/** 对外仍保持 { start, end } */
 const daterange = ref({ start: '', end: '' })
-const rangeStart = ref('')
-const rangeEnd = ref('')
-const calendarRef = ref()
+/** ComDatePicker 使用 [start, end] */
+const pickerValue = ref<string[]>([])
 const datetag = ref('')
 const dateTagList = [
   { value: '-7', label: '本周' },
@@ -83,34 +69,41 @@ const dateTagList = [
 ]
 const componentProps = computed(() => getComponentProps(props.dropdownItem))
 
-function syncPickerFromRange(range: { start?: string, end?: string }) {
-  rangeStart.value = range?.start ? dayjs(range.start).format('YYYY-MM-DD') : ''
-  rangeEnd.value = range?.end ? dayjs(range.end).format('YYYY-MM-DD') : ''
+function formatDay(value: any) {
+  if (!value)
+    return ''
+  const d = dayjs(value)
+  return d.isValid() ? d.format('YYYY-MM-DD') : ''
+}
+
+function rangeToPicker(range: { start?: string, end?: string }) {
+  const start = formatDay(range?.start)
+  const end = formatDay(range?.end)
+  pickerValue.value = start && end ? [start, end] : []
+}
+
+function syncFromRange(range: { start?: string, end?: string }, tag = '') {
+  const next = {
+    start: formatDay(range?.start),
+    end: formatDay(range?.end),
+  }
+  daterange.value = next
+  rangeToPicker(next)
+  datetag.value = tag
 }
 
 function syncDaterange(mode = 'current') {
   const state = createDaterangeState(props.dropdownItem, mode)
-  daterange.value = state.daterange
-  syncPickerFromRange(state.daterange)
-  datetag.value = state.datetag
+  syncFromRange(state.daterange, state.datetag)
 }
 
-function handlePickerConfirm(payload: any) {
-  const start = payload?.start || rangeStart.value
-  const end = payload?.end || rangeEnd.value
-  const next = {
-    start: start ? dayjs(start).format('YYYY-MM-DD') : '',
-    end: end ? dayjs(end).format('YYYY-MM-DD') : '',
-  }
-  daterange.value = next
-  syncPickerFromRange(next)
-  datetag.value = ''
+function handlePickerChange(value: any) {
+  const arr = Array.isArray(value) ? value : []
+  syncFromRange({ start: arr[0] || '', end: arr[1] || '' }, '')
 }
 
 function handleTagDate(code: string) {
-  daterange.value = getRangeDate(code)
-  syncPickerFromRange(daterange.value)
-  datetag.value = code
+  syncFromRange(getRangeDate(code), code)
 }
 
 function handleReset() {
@@ -134,39 +127,12 @@ syncDaterange('current')
 <style lang="scss" scoped>
 .da-dropdown-daterange {
   margin: 24rpx;
-  background-color: #f5f5f5;
+  overflow: hidden;
   border-radius: 999rpx;
-
-  &-inner {
-    display: flex;
-    align-items: center;
-    width: 100%;
-  }
-
-  &--date {
-    flex-grow: 1;
-    height: 66rpx;
-    padding: 0 24rpx;
-    font-size: 26rpx;
-    line-height: 66rpx;
-    color: var(--dropdown-text-color);
-    text-align: center;
-    border-radius: 4rpx;
-  }
-
-  &--date-actived {
-    color: var(--dropdown-theme-color);
-  }
-
-  &--separate {
-    flex-shrink: 0;
-    padding: 0 20rpx;
-    font-size: 26rpx;
-    color: var(--dropdown-text-color);
-  }
 
   &-tags {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     justify-content: flex-start;
     padding: 0 24rpx;
@@ -176,6 +142,7 @@ syncDaterange('current')
 .da-dropdown-tag {
   position: relative;
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
   padding: 20rpx 40rpx;

@@ -33,5 +33,4 @@ overrides:
   '@intlify/vue-devtools': 9.1.9
 
 patchedDependencies:
-  '@unocss-applet/preset-applet@0.16.2': patches/@unocss-applet__preset-applet@0.16.2.patch
   '@wot-ui/x@2.5.1': patches/@wot-ui__x@2.5.1.patch

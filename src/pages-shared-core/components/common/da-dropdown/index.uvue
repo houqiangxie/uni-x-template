@@ -3,6 +3,7 @@
     <view
       class="da-dropdown-header flex justify-between gap-2"
       :class="{
+        'flex-row': isInlineSearchMenu,
         'flex-col': !isInlineSearchMenu,
         'da-dropdown-header--search-only': isSearchOnly,
         'da-dropdown-header--search-single': isSingleMenuWithSearch,
@@ -38,15 +39,17 @@
           'da-dropdown-menu--search-stacked': isStackedSearchMenu,
         }"
         :style="menuScrollStyle"
-        direction="horizontal"
+        :direction="isMenuScrollable ? 'horizontal' : 'none'"
         :show-scrollbar="false"
       >
         <view
           class="da-dropdown-menu-inner"
           :class="{
             'da-dropdown-menu-inner--search-single': isSingleMenuWithSearch,
-            'da-dropdown-menu-inner--search-stacked': isStackedSearchMenu,
+            'da-dropdown-menu-inner--scroll': isMenuScrollable && !isSingleMenuWithSearch,
+            'da-dropdown-menu-inner--spread': !isMenuScrollable && !isSingleMenuWithSearch,
           }"
+          :style="menuInnerStyle"
         >
           <template v-for="(item, index) in menuList" :key="item.prop || index">
             <view
@@ -55,7 +58,7 @@
               :class="{
                 'da-dropdown-menu-item--hidden': item.isHidden,
                 'da-dropdown-menu-item--search-single': isSingleMenuWithSearch,
-                'da-dropdown-menu-item--search-stacked': isStackedSearchMenu,
+                'da-dropdown-menu-item--spread': !isMenuScrollable && !isSingleMenuWithSearch,
               }"
               @click="handleMenuClick(index, item)"
             >
@@ -187,6 +190,13 @@ const props = withDefaults(defineProps<{
   fixedTop?: boolean
   fixedTopValue?: number
   duration?: number | string
+  /**
+   * 菜单栏横向策略：
+   * - auto（默认）：内容超出则滚动，否则均分铺满
+   * - true：始终可横向滚动
+   * - false：始终均分铺满（不滚动）
+   */
+  scrollable?: boolean | 'auto'
 }>(), {
   dropdownMenu: () => [],
   modelValue: () => ({}),
@@ -197,6 +207,7 @@ const props = withDefaults(defineProps<{
   fixedTop: false,
   fixedTopValue: 0,
   duration: 300,
+  scrollable: 'auto',
 })
 
 const emit = defineEmits<{
@@ -239,6 +250,16 @@ const isSingleMenuWithSearch = computed(() => layoutMode.value === 'single')
 const isStackedSearchMenu = computed(() => layoutMode.value === 'stacked')
 const isInlineSearchMenu = computed(() => hasSearch.value && menuCount.value <= 1)
 const singleMenuWidth = ref<number | null>(null)
+const menuInnerWidth = ref<number | null>(null)
+/** auto 模式下是否判定为内容溢出；初始按可滚动测自然宽，避免先被 flex 撑开测不准 */
+const menuOverflow = ref(true)
+const isMenuScrollable = computed(() => {
+  if (props.scrollable === true)
+    return true
+  if (props.scrollable === false)
+    return false
+  return menuOverflow.value
+})
 const menuScrollStyle = computed(() => {
   if (isSingleMenuWithSearch.value) {
     return {
@@ -249,8 +270,15 @@ const menuScrollStyle = computed(() => {
   }
   return isStackedSearchMenu.value ? { alignSelf: 'stretch', width: '100%' } : {}
 })
+const menuInnerStyle = computed(() => {
+  if (isSingleMenuWithSearch.value || !isMenuScrollable.value || menuInnerWidth.value == null)
+    return {}
+  // uni-x 原生端横向滚动需要内容区有明确超出宽度
+  return { width: `${menuInnerWidth.value}px` }
+})
 const popTop = ref(90)
 let closeTimer: ReturnType<typeof setTimeout> | null = null
+let menuLayoutToken = 0
 
 const currentMenuItem = computed(() => currentIndex.value < 0 ? null : (menuList.value[currentIndex.value] || null))
 const isFieldPopupMenu = computed(() => {
@@ -273,6 +301,7 @@ function scheduleLayoutUpdate() {
   nextTick(() => {
     updatePopTop()
     updateSingleMenuWidth()
+    updateMenuScrollMode()
   })
 }
 
@@ -299,6 +328,69 @@ async function updateSingleMenuWidth() {
   }
   catch (error) {
     console.error('计算下拉菜单宽度失败', error)
+  }
+}
+
+async function measureMenuContentWidth() {
+  const itemRects = await getRect('.da-dropdown-menu-item', true, instance?.proxy)
+  return Math.ceil(itemRects.reduce((sum, rect) => sum + (rect.width || 0), 0))
+}
+
+async function updateMenuScrollMode() {
+  const token = ++menuLayoutToken
+  if (!menuCount.value || isSingleMenuWithSearch.value) {
+    menuOverflow.value = false
+    menuInnerWidth.value = null
+    return
+  }
+
+  // 强制铺满
+  if (props.scrollable === false) {
+    menuOverflow.value = false
+    menuInnerWidth.value = null
+    return
+  }
+
+  try {
+    // 先按自然宽度布局再测量，避免 spread 的 flex-grow 把项撑满导致永远判不出溢出
+    const needNaturalPass = !isMenuScrollable.value
+    if (needNaturalPass) {
+      menuOverflow.value = true
+      menuInnerWidth.value = null
+      await nextTick()
+      if (token !== menuLayoutToken)
+        return
+    }
+
+    const total = await measureMenuContentWidth()
+    if (token !== menuLayoutToken)
+      return
+
+    // 强制滚动
+    if (props.scrollable === true) {
+      menuOverflow.value = true
+      menuInnerWidth.value = total > 0 ? total : null
+      return
+    }
+
+    // auto：对比容器宽度
+    const menuRect = await getRect('.da-dropdown-menu', false, instance?.proxy)
+    if (token !== menuLayoutToken)
+      return
+    const menuWidth = menuRect?.width ?? 0
+    const overflow = total > 0 && menuWidth > 0 && total > menuWidth + 1
+    menuOverflow.value = overflow
+    menuInnerWidth.value = overflow ? total : null
+  }
+  catch (error) {
+    console.error('计算菜单横向布局失败', error)
+    if (token !== menuLayoutToken)
+      return
+    // 测量失败时：auto 偏向铺满，true 已在上方分支处理
+    if (props.scrollable !== true) {
+      menuOverflow.value = false
+      menuInnerWidth.value = null
+    }
   }
 }
 
@@ -475,6 +567,7 @@ function initData() {
 function syncValuesFromModel() {
   if (!menuList.value.length)
     return
+  let changed = false
   menuList.value.forEach((target) => {
     if (!target?.prop)
       return
@@ -482,9 +575,12 @@ function syncValuesFromModel() {
     if (!modelItemValue.found || isSameValue(target.value, modelItemValue.value))
       return
     applyItemValueState(target, deepClone(modelItemValue.value))
+    changed = true
   })
   if (searchItem.value?.prop && props.modelValue && hasOwn(props.modelValue, searchItem.value.prop))
     searchItem.value.value = props.modelValue[searchItem.value.prop]
+  if (changed)
+    scheduleLayoutUpdate()
 }
 
 async function openMenuItemPopup(index: number) {
@@ -553,6 +649,8 @@ function finishConfirm(
     updateMenuDisplayLabel(item)
   closeMenuPopup()
   confirmAndEmit(callbackData)
+  if (options.updateLabel)
+    scheduleLayoutUpdate()
 }
 
 function handleCellSelect(callbackData: Record<string, unknown>, cellItem: { value: unknown }, index: number) {
@@ -622,6 +720,7 @@ watchSkipFirst(() => getMenuStructureSnapshot(props.dropdownMenu), () => {
 })
 watchSkipFirst(() => getMenuConfigSnapshot(props.dropdownMenu), syncMenuConfig)
 watchSkipFirst(() => getModelValuesSnapshot(props.modelValue), syncValuesFromModel)
+watch(() => props.scrollable, () => scheduleLayoutUpdate())
 
 onMounted(initData)
 onBeforeUnmount(() => {
@@ -673,6 +772,7 @@ onBeforeUnmount(() => {
   &-search {
     box-sizing: border-box;
     display: flex;
+    flex-direction: row;
     flex: 1;
     align-items: center;
     width: 100%;
@@ -760,6 +860,7 @@ onBeforeUnmount(() => {
     &-inner {
       display: inline-flex;
       flex-direction: row;
+      flex-wrap: nowrap;
       align-items: center;
       height: 100%;
       min-width: 100%;
@@ -768,14 +869,20 @@ onBeforeUnmount(() => {
         justify-content: flex-start;
       }
 
-      &--search-stacked {
+      // 可滚动：宽度由内容决定（可配合内联 width）
+      &--scroll {
+        width: auto;
+      }
+
+      // 铺满：锁死容器宽，配合 item flex-grow 均分
+      &--spread {
         width: 100%;
-        min-width: 100%;
       }
     }
 
     &-item {
       display: inline-flex;
+      flex-direction: row;
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
@@ -793,7 +900,7 @@ onBeforeUnmount(() => {
         padding-left: 8rpx;
       }
 
-      &--search-stacked {
+      &--spread {
         flex-grow: 1;
       }
 
@@ -819,6 +926,7 @@ onBeforeUnmount(() => {
       &__arrup,
       &__arrdown {
         display: flex;
+        flex-direction: row;
         align-items: center;
         justify-content: center;
         width: 24rpx;

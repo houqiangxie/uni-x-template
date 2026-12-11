@@ -110,7 +110,6 @@ export function getScrollIntoViewValue(
 const ERROR_MESSAGE_SELECTORS = [
   '.wd-form-item__error-message',
   '.wd-cell__error-message',
-  // wd-calendar 与 uni-calendar-picker 并存兼容
   '.wd-calendar__error-message',
   '.wd-input__error-message',
   '.wd-textarea__error-message',
@@ -119,13 +118,14 @@ const ERROR_MESSAGE_SELECTORS = [
 const FORM_ITEM_SELECTORS = [
   '.wd-form-item',
   '.wd-cell',
-  // wd-calendar 与 uni-calendar-picker 并存兼容
   '.wd-calendar__cell',
   '.wd-calendar',
   '.cp-trigger',
   '.uni-field-default',
   '.date-time-range',
   '.date-boxs',
+  '.com-date-picker',
+  '.com-date-picker__trigger',
   '.wd-input',
   '.wd-textarea',
 ]

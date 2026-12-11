@@ -7,6 +7,7 @@ import uni from '@dcloudio/vite-plugin-uni'
 import { generateUni } from '@meng-xi/vite-plugin'
 import uniSubpackagePlaceholder from './build/vite-plugin-uni-subpackage-placeholder'
 import fixSubpackageUniModulesWxml from './build/vite-plugin-fix-subpackage-uni-modules-wxml'
+import wotUiXEasycomFix from './build/vite-plugin-wot-ui-x-easycom-fix'
 
 /**
  * @meng-xi/vite-plugin 的 writeFileContent 直接用 writeFile 落盘（先截断再写），
@@ -237,6 +238,7 @@ export default defineConfig(async ({ command, mode }) => {
         include: [/\.vue$/, /\.vue\?vue/, /\.vue\?v=/, /\.uvue$/, /\.uvue\?vue/, /\.uvue\?v=/],
         exclude: [/[\\/]lime-echart[\\/]/],
       }),
+      wotUiXEasycomFix(),
       uni(),
       uniSubpackagePlaceholder(),
       fixSubpackageUniModulesWxml(),

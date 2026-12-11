@@ -46,6 +46,7 @@ function handleConfirm() {
 <style lang="scss" scoped>
 .da-dropdown-footer {
   display: flex;
+  flex-direction: row;
   align-items: center;
   padding: 24rpx;
   margin-top: 20rpx;
@@ -53,6 +54,7 @@ function handleConfirm() {
   &--reset,
   &--confirm {
     display: flex;
+    flex-direction: row;
     flex: 1;
     align-items: center;
     justify-content: center;

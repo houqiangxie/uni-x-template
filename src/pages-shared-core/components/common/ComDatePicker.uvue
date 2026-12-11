@@ -1,0 +1,467 @@
+<script setup lang="ts">
+import dayjs from 'dayjs'
+
+defineOptions({
+  // 蒸汽模式样式隔离 2.0：允许全局/页面 class 影响组件（替代旧 shared / addGlobalClass）
+  styleIsolation: 'app-and-page',
+  options: {
+    multipleSlots: true,
+    virtualHost: true,
+  },
+})
+
+const props = defineProps({
+  /** date / daterange / datetimerange 等，含 range 时走范围选择 */
+  type: {
+    default: 'date',
+  },
+  clearable: {
+    type: Boolean,
+    default: true,
+  },
+  placeholder: {
+    type: String,
+    default: '请选择',
+  },
+  /** v-model 出入参格式，默认 YYYY-MM-DD，不会透出时间戳 */
+  valueFormat: {
+    type: String,
+    default: 'YYYY-MM-DD',
+  },
+  /** 触发区展示格式，默认跟随 valueFormat */
+  displayFormat: {
+    type: String,
+    default: '',
+  },
+  /** 透传给 wd-calendar */
+  rest: {
+    type: Object,
+    required: false,
+    default: () => ({}),
+  },
+  bgColor: {
+    type: String,
+    default: 'rgba(255,255,255,0.8)',
+  },
+  /** 表单 / filter 内嵌时去掉外边距 */
+  compact: {
+    type: Boolean,
+    default: false,
+  },
+  /** filter 搜索条样式：灰底圆角 + caret-down */
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+  /** 表单 wd-cell 右对齐 */
+  alignRight: {
+    type: Boolean,
+    default: false,
+  },
+  /** 是否显示右侧箭头；表单常由 wd-cell isLink 提供，可设 false */
+  showArrow: {
+    type: Boolean,
+    default: true,
+  },
+  disabled: {
+    type: Boolean,
+    default: false,
+  },
+  title: {
+    type: String,
+    default: '请选择日期',
+  },
+  /** 最小日期；默认不限制（覆盖 wd-calendar ±6 个月） */
+  minDate: {
+    type: [String, Number],
+    default: '',
+  },
+  /** 最大日期；默认不限制（覆盖 wd-calendar ±6 个月） */
+  maxDate: {
+    type: [String, Number],
+    default: '',
+  },
+  /** 面板切换模式；year-month 支持快速切换年月 */
+  switchMode: {
+    type: String,
+    default: 'year-month',
+  },
+  /** 周起始：0 周日，1 周一 */
+  firstDayOfWeek: {
+    type: Number,
+    default: 1,
+  },
+  /** 可滚动面板高度 */
+  panelHeight: {
+    type: Number,
+    default: 316,
+  },
+  /** 是否显示底部确定按钮 */
+  showConfirm: {
+    type: Boolean,
+    default: true,
+  },
+})
+
+const emit = defineEmits(['change', 'cancel'])
+const date = defineModel({ default: () => '' as any })
+
+const visible = ref(false)
+
+/** wd-calendar 内部使用时间戳 */
+const calendarValue = ref<number | Array<number | null> | null>(null)
+
+const isRangeType = computed(() => {
+  const t = String(props.type || '')
+  return t.includes('range')
+})
+
+const calendarType = computed(() => {
+  const raw = String(props.type || 'date')
+  if (raw.includes('datetime') && raw.includes('range'))
+    return 'datetimerange'
+  if (raw.includes('datetime'))
+    return 'datetime'
+  if (raw.includes('week') && raw.includes('range'))
+    return 'weekrange'
+  if (raw.includes('week'))
+    return 'week'
+  if (raw.includes('month') && raw.includes('range'))
+    return 'monthrange'
+  if (raw.includes('month'))
+    return 'month'
+  if (raw === 'dates')
+    return 'dates'
+  if (raw.includes('range'))
+    return 'daterange'
+  return 'date'
+})
+
+const resolvedDisplayFormat = computed(() => props.displayFormat || props.valueFormat || 'YYYY-MM-DD')
+
+/** wd-calendar 必填时间戳；未传时用宽范围覆盖其 ±6 个月默认，等价不限制 */
+const now = new Date()
+const unboundMinDate = new Date(now.getFullYear() - 50, 0, 1).getTime()
+const unboundMaxDate = new Date(now.getFullYear() + 50, 11, 31, 23, 59, 59).getTime()
+
+function toPickerDate(value: any): string {
+  if (value == null || value === '')
+    return ''
+  const d = dayjs(value)
+  return d.isValid() ? d.format('YYYY-MM-DD') : ''
+}
+
+function toTimestamp(value: any): number | null {
+  if (value == null || value === '')
+    return null
+  if (typeof value === 'number' && !Number.isNaN(value))
+    return value
+  const d = dayjs(value)
+  return d.isValid() ? d.startOf('day').valueOf() : null
+}
+
+function formatBy(value: any, format: string): string {
+  if (value == null || value === '')
+    return ''
+  const d = dayjs(value)
+  return d.isValid() ? d.format(format) : ''
+}
+
+function formatOutbound(value: string | number | Array<string | number>) {
+  const fmt = props.valueFormat || 'YYYY-MM-DD'
+  if (Array.isArray(value))
+    return value.map(item => (item !== '' && item != null ? formatBy(item, fmt) : item))
+  return value !== '' && value != null ? formatBy(value, fmt) : value
+}
+
+const pickerMinDate = computed(() => {
+  return toTimestamp(props.minDate)
+    || toTimestamp((props.rest as any)?.minDate)
+    || toTimestamp((props.rest as any)?.['min-date'])
+    || unboundMinDate
+})
+
+const pickerMaxDate = computed(() => {
+  return toTimestamp(props.maxDate)
+    || toTimestamp((props.rest as any)?.maxDate)
+    || toTimestamp((props.rest as any)?.['max-date'])
+    || unboundMaxDate
+})
+
+/** 透传 rest，去掉已映射字段，避免覆盖 */
+const pickerBindRest = computed(() => {
+  const raw = props.rest || {}
+  const next: Record<string, any> = {}
+  const skip = new Set([
+    'minDate',
+    'maxDate',
+    'min-date',
+    'max-date',
+    'type',
+    'switchMode',
+    'switch-mode',
+    'firstDayOfWeek',
+    'first-day-of-week',
+    'panelHeight',
+    'panel-height',
+    'title',
+    'showConfirm',
+    'show-confirm',
+    'visible',
+    'modelValue',
+    'model-value',
+  ])
+  for (const key of Object.keys(raw)) {
+    if (skip.has(key))
+      continue
+    next[key] = (raw as any)[key]
+  }
+  return next
+})
+
+const displayStart = computed(() => {
+  const raw = date.value
+  if (isRangeType.value) {
+    const arr = Array.isArray(raw) ? raw : []
+    return toPickerDate(arr[0])
+  }
+  return toPickerDate(Array.isArray(raw) ? raw[0] : raw)
+})
+
+const displayEnd = computed(() => {
+  const raw = date.value
+  if (!isRangeType.value)
+    return ''
+  const arr = Array.isArray(raw) ? raw : []
+  return toPickerDate(arr[1])
+})
+
+const dateText = computed(() => {
+  const fmt = resolvedDisplayFormat.value
+  if (isRangeType.value) {
+    if (!displayStart.value || !displayEnd.value)
+      return ''
+    return `${formatBy(displayStart.value, fmt)} - ${formatBy(displayEnd.value, fmt)}`
+  }
+  return displayStart.value ? formatBy(displayStart.value, fmt) : ''
+})
+
+/** 只读展示：与 ComSelect 一样走 v-model，忽略输入回写 */
+const displayText = computed({
+  get: () => dateText.value,
+  set: (_v: string) => {},
+})
+
+function syncCalendarFromModel() {
+  const raw = date.value
+  if (isRangeType.value) {
+    const arr = Array.isArray(raw) ? raw : []
+    calendarValue.value = [toTimestamp(arr[0]), toTimestamp(arr[1])]
+    return
+  }
+  if (calendarType.value === 'dates') {
+    const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
+    calendarValue.value = list.map(item => toTimestamp(item)).filter((n): n is number => n != null)
+    return
+  }
+  calendarValue.value = toTimestamp(Array.isArray(raw) ? raw[0] : raw)
+}
+
+function onclear() {
+  if (props.disabled)
+    return
+  if (isRangeType.value || calendarType.value === 'dates') {
+    date.value = []
+    calendarValue.value = []
+    emit('change', [])
+    return
+  }
+  date.value = ''
+  calendarValue.value = null
+  emit('change', '')
+}
+
+function openPicker() {
+  if (props.disabled)
+    return
+  syncCalendarFromModel()
+  visible.value = true
+}
+
+function commitValue(value: number | Array<number | null> | null) {
+  if (isRangeType.value) {
+    const arr = Array.isArray(value) ? value : []
+    const start = arr[0]
+    const end = arr[1]
+    if (start == null || end == null)
+      return
+    const next = formatOutbound([start, end])
+    date.value = next
+    emit('change', next)
+    return
+  }
+  if (calendarType.value === 'dates') {
+    const list = Array.isArray(value) ? value.filter((n): n is number => n != null) : []
+    const next = formatOutbound(list)
+    date.value = next
+    emit('change', next)
+    return
+  }
+  if (value == null || Array.isArray(value))
+    return
+  const next = formatOutbound(value)
+  date.value = next
+  emit('change', next)
+}
+
+function onConfirm(payload: { value: number | Array<number | null> | null }) {
+  commitValue(payload?.value ?? calendarValue.value)
+}
+
+function onCancel() {
+  emit('cancel')
+}
+
+watch(date, () => {
+  if (!visible.value)
+    syncCalendarFromModel()
+}, { deep: true })
+
+syncCalendarFromModel()
+
+defineExpose({
+  open: openPicker,
+})
+</script>
+
+<template>
+  <view
+    :class="[
+      'com-date-picker',
+      {
+        'is-compact': props.compact,
+        'is-embedded': props.embedded,
+        'is-disabled': props.disabled,
+      },
+    ]"
+  >
+    <view
+      class="com-date-picker__trigger"
+      :class="{
+        'com-date-picker__trigger--compact': props.compact && !props.embedded,
+        'com-date-picker__trigger--embedded': props.embedded,
+      }"
+      @click.stop="openPicker"
+    >
+      <view class="com-date-picker__field">
+        <wd-input
+          v-model="displayText"
+          readonly
+          no-border
+          :disabled="disabled"
+          :align-right="alignRight"
+          :placeholder="placeholder"
+          :custom-class="`w-full ${embedded ? 'imp-bg-transparent' : ''}`"
+        />
+      </view>
+      <wd-icon
+        v-if="clearable && dateText && !disabled"
+        name="error-fill"
+        size="30rpx"
+        @click.stop="onclear"
+      />
+      <wd-icon
+        v-if="showArrow && !disabled"
+        :name="embedded ? 'caret-down-small' : 'arrow-right'"
+        :size="embedded ? '40rpx' : '14'"
+        color="#999"
+        :custom-class="embedded ? 'mr-2' : ''"
+      />
+    </view>
+
+    <wd-calendar
+      v-model="calendarValue"
+      v-model:visible="visible"
+      :type="calendarType"
+      :title="title"
+      :min-date="pickerMinDate"
+      :max-date="pickerMaxDate"
+      :first-day-of-week="firstDayOfWeek"
+      :switch-mode="switchMode"
+      :panel-height="panelHeight"
+      :show-confirm="showConfirm"
+      show-panel-title
+      root-portal
+      v-bind="pickerBindRest"
+      @confirm="onConfirm"
+      @cancel="onCancel"
+    />
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.com-date-picker {
+  --wot-input-padding:5px 12px;
+  width: 100%;
+  height: 64rpx;
+  background-color: v-bind(bgColor);
+  border-radius: 100rpx;
+  /* column + stretch：让触发行撑满表单 value 区，避免内容收缩后看起来像左对齐 */
+  display: flex;
+  flex-direction: column !important;
+  align-items: stretch;
+  justify-content: center;
+  margin-left: 24rpx;
+  margin-right: 24rpx;
+  box-sizing: border-box;
+
+  &.is-compact {
+    margin-left: 0;
+    margin-right: 0;
+    height: auto;
+    min-height: 0;
+    border-radius: 0;
+  }
+
+  /* filter 搜索条：灰底圆角胶囊 */
+  &.is-embedded {
+    border-radius: 100rpx;
+    min-height: 64rpx;
+  }
+
+  &.is-disabled {
+    opacity: 0.6;
+  }
+}
+
+/* uni-app 默认 uni-view 为 column，触发行必须强制 row，否则字段宽度被压成 0 */
+.com-date-picker__trigger {
+  display: flex;
+  flex-direction: row !important;
+  align-items: center;
+  width: 100%;
+  color: #333;
+  padding-left: 24rpx;
+  padding-right: 8rpx;
+  font-size: 26rpx;
+  box-sizing: border-box;
+}
+
+.com-date-picker__trigger--compact {
+  padding-left: 0;
+  padding-right: 0;
+  font-size: 28rpx;
+}
+
+.com-date-picker__trigger--embedded {
+  padding-left: 24rpx;
+  padding-right: 8rpx;
+}
+
+.com-date-picker__field {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+</style>

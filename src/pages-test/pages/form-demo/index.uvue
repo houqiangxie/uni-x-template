@@ -14,9 +14,18 @@ const serviceModeOptions = [
 const genderOptions = [
   { text: '男', value: 'male' },
   { text: '女', value: 'female' },
+  { text: '男', value: 'male' },
+  { text: '女', value: 'female' },
+  { text: '男', value: 'male' },
+  { text: '女', value: 'female' },
+  { text: '男', value: 'male' },
+  { text: '女', value: 'female' },
 ]
 
 const hobbyOptions = [
+  { text: '阅读', value: 'reading' },
+  { text: '运动sdssd额威威', value: 'sports' },
+  { text: '音乐', value: 'music' },
   { text: '阅读', value: 'reading' },
   { text: '运动', value: 'sports' },
   { text: '音乐', value: 'music' },
