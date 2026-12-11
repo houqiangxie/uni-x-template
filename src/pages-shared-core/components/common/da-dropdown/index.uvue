@@ -730,7 +730,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-@import './iconfont.scss';
+@use './iconfont.scss';
 
 .da-dropdown {
   --dropdown-menu-height: 80rpx;
