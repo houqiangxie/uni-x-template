@@ -64,6 +64,8 @@ pnpm build:h5            # H5 生产构建
 
 - 图表：H5 按需引入 `echarts/core`；小程序用 `lime-echart` 内置 `echarts.min.js`（约 1MB，仅 heavy 分包本地打包，**不能 CDN**）。体积敏感时请换成官方精简构建 / 自建子集后仍放入分包。
 - `utils` / `composables` / `stores` / `service` 走 AutoImport；重模块请在业务分包内按需使用，避免主包页面误引用。
+- 扫码：`useScanCode` 仅跳转 `pages-shared-heavy/pages/scan`；`ComScanCode` / jsQR 均在 heavy 分包。
+
 ## License
 
 MIT

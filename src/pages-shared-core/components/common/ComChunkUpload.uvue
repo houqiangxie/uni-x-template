@@ -81,6 +81,8 @@
 </template>
 
 <script setup lang="ts">
+import { isUsableUploadFile, normalizeFileValue } from '@/pages-shared-core/utils/common'
+
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{

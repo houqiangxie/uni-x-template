@@ -3,6 +3,8 @@ export const PUBLIC_PATHS = [
   '/pages/login/index',
   '/pages/index',
   '/pages-test/',
+  // 扫码工具页：示例未登录也可进入；业务侧仍通过 Promise bridge 取结果
+  '/pages-shared-heavy/pages/scan',
 ] as const
 
 export function isPublicPath(path?: string): boolean {

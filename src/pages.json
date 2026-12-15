@@ -13,20 +13,7 @@
 		"autoscan": true,
 		"custom": {
 			"^wd-(.*)": "@wot-ui/x/components/wd-$1/wd-$1.vue",
-			"com-chart": "@/pages-shared-heavy/components/common/ComChart.uvue",
-			"l-echart": "@/pages-shared-heavy/uni_modules/lime-echart/components/l-echart/l-echart.vue",
-			"da-dropdown": "@/pages-shared-core/components/common/da-dropdown/index.uvue",
-			"com-date-picker": "@/pages-shared-core/components/common/ComDatePicker.uvue",
-			"com-select": "@/pages-shared-core/components/common/ComSelect/index.uvue",
-			"com-tree": "@/pages-shared-core/components/common/ComTree/index.uvue",
-			"com-upload": "@/pages-shared-core/components/common/ComUpload.uvue",
-			"com-chunk-upload": "@/pages-shared-core/components/common/ComChunkUpload.uvue",
-			"sign": "@/pages-shared-core/components/common/Sign.uvue",
-			"com-form": "@/pages-shared-core/components/common/com-form/index.uvue",
-			"com-locale-switch": "@/pages-shared-core/components/common/ComLocaleSwitch.uvue",
-			"scroll-list": "@/pages-shared-core/components/common/ScrollList.uvue",
-			"empty": "@/pages-shared-core/components/common/Empty.uvue",
-			"search": "@/pages-shared-core/components/common/Search.uvue"
+			"l-echart": "@/pages-shared-heavy/uni_modules/lime-echart/components/l-echart/l-echart.vue"
 		}
 	},
 	"pages": [
@@ -78,6 +65,16 @@
 			"pages": [
 				{
 					"path": "pages/placeholder"
+				},
+				{
+					"path": "pages/scan/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTitleText": "扫码"
+					},
+					"meta": {
+						"hideNavbar": true
+					}
 				}
 			]
 		},
@@ -112,6 +109,12 @@
 					"path": "pages/form-demo/index",
 					"style": {
 						"navigationBarTitleText": "表单示例"
+					}
+				},
+				{
+					"path": "pages/scan-demo/index",
+					"style": {
+						"navigationBarTitleText": "扫码示例"
 					}
 				},
 				{

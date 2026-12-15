@@ -219,7 +219,8 @@ export default defineConfig(async ({ command, mode }) => {
         dirs: [
           'src/**/composables',
           'src/**/service',
-          'src/**/utils',
+          // 不扫 pages-shared-core / pages-shared-heavy 的 utils，分包内自行显式 import
+          'src/utils',
           'src/**/enum',
           'src/**/stores',
         ],
@@ -227,7 +228,6 @@ export default defineConfig(async ({ command, mode }) => {
       }),
       Components({
         dts: 'src/components.d.ts',
-        // 主包组件放后面，同名时覆盖分包
         dirs: [
           './src/pages-shared-core/components',
           './src/pages-shared-heavy/components',

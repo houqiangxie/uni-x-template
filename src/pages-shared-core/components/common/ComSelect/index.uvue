@@ -11,6 +11,11 @@ import {
   prependMissingRows,
   selectValueIncludes,
 } from './selectHelpers'
+import {
+  buildRemoteRequestSignature,
+  createRemoteRequestCoordinator,
+  shallowEqualObjects,
+} from '@/pages-shared-core/utils/common'
 
 defineOptions({
   name: 'ComSelect',

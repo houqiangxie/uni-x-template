@@ -19,6 +19,7 @@ const demoEntries = [
   { titleKey: 'home.chunkUploadDemo', path: '/pages-test/pages/chunk-upload-demo/index' },
   { titleKey: 'home.uploadCenterDemo', path: '/pages-test/pages/upload-center-demo/index' },
   { titleKey: 'home.comSelectDemo', path: '/pages-test/pages/com-select-demo/index' },
+  { titleKey: 'home.scanDemo', path: '/pages-test/pages/scan-demo/index' },
   { titleKey: 'home.chartDemo', path: '/pages-test/pages/chart-demo/index' },
   { titleKey: 'home.daDropdownDemo', path: '/pages-test/pages/da-dropdown-demo/index' },
 ] as const

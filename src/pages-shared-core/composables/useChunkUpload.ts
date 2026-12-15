@@ -1,3 +1,21 @@
+import {
+  CHUNK_STATUS,
+  ChunkUploader,
+  computeProgressFromCache,
+  createFileUid,
+  getChunkApiBase,
+  hydrateFileItem,
+  listUploadCaches,
+  loadQueueSession,
+  loadUploadCache,
+  persistFile,
+  removePersistedFile,
+  removeQueueSession,
+  removeUploadCache,
+  saveQueueSession,
+  verifyFileAccessible,
+} from '@/pages-shared-core/utils/chunkUpload'
+
 const DEFAULT_ENDPOINTS = {
   init: '/init',
   chunk: '/upload',

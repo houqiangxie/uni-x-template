@@ -24,6 +24,11 @@ export const routes: RouteConfig[] = [
 		name: 'pagesSharedHeavyPagesPlaceholder'
 	},
 	{
+		path: '/pages-shared-heavy/pages/scan/index',
+		name: 'pagesSharedHeavyPagesScanIndex',
+		meta: { title: '扫码', hideNavbar: true }
+	},
+	{
 		path: '/pages-test/pages/chart-demo/index',
 		name: 'pagesTestPagesChartDemoIndex',
 		meta: { title: '图表示例' }
@@ -47,6 +52,11 @@ export const routes: RouteConfig[] = [
 		path: '/pages-test/pages/form-demo/index',
 		name: 'pagesTestPagesFormDemoIndex',
 		meta: { title: '表单示例' }
+	},
+	{
+		path: '/pages-test/pages/scan-demo/index',
+		name: 'pagesTestPagesScanDemoIndex',
+		meta: { title: '扫码示例' }
 	},
 	{
 		path: '/pages-test/pages/upload-center-demo/index',

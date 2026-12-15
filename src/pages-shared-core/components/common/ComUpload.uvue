@@ -107,9 +107,12 @@ let legacyApi = null
 
 onBeforeUnmount(() => {
   isMounted = false
+  // 卸载时按当前进行中数量成对 endUpload，避免残留遮罩
+  const pending = activeUploads.size
   activeUploads.clear()
   uploadBatchesByPath.clear()
-  loadingStore.uploadLoading = false
+  for (let i = 0; i < pending; i++)
+    loadingStore.endUpload()
 })
 
 if (!isH5) {
@@ -237,12 +240,12 @@ async function customUpload(file, formData, options) {
   const batch = takeUploadBatch(file)
   const uploadId = {}
   activeUploads.add(uploadId)
-  if (activeUploads.size === 1)
-    loadingStore.uploadLoading = true
+  loadingStore.beginUpload()
 
   const finishUpload = () => {
-    if (activeUploads.delete(uploadId) && activeUploads.size === 0)
-      loadingStore.uploadLoading = false
+    if (!activeUploads.delete(uploadId))
+      return
+    loadingStore.endUpload()
   }
 
   let compressed = null
